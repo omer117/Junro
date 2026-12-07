@@ -50,8 +50,7 @@ async function newPlace(x: number, openingHours?: OpeningHours) {
   return place!;
 }
 
-async function setup() {
-  const maps = goodMaps();
+async function setup(maps = goodMaps()) {
   const app = createTestApp(db, { maps });
   const { agent } = await signInAs(db, app);
   const { body: trip } = await agent.post('/trips').send({ name: 'Japan' });
@@ -173,6 +172,28 @@ describe('GET /days/:id/route (the saved route, from cached data only)', () => {
     const res = await route();
 
     expect(res.body.violations).toEqual([{ stageId: tight.id, kind: 'closed', minutesLate: 10 }]);
+  });
+
+  it('still says why a stop with no road was left out, without calling Google', async () => {
+    // x = 50 has no road to it.
+    const maps = fakeMaps({
+      routeMatrix: async ({ origins, destinations }) =>
+        lineMatrix(origins, destinations).map((row, i) =>
+          row.map((v, j) => (origins[i]!.lng === 50 || destinations[j]!.lng === 50 ? Infinity : v)),
+        ),
+      computeRoute: async () => 'line',
+    });
+    const { addStage, solve, route } = await setup(maps);
+    await addStage(10);
+    const park = await addStage(50);
+    await solve().expect(200);
+    const calls = googleCalls(maps);
+
+    const res = await route().expect(200);
+
+    expect(res.body.dropped).toEqual([park.id]);
+    expect(res.body.violations).toContainEqual({ stageId: park.id, kind: 'unreachable' });
+    expect(googleCalls(maps)).toBe(calls);
   });
 
   it('is not in the rate limit: reading the route is free', async () => {

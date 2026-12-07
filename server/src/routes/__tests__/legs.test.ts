@@ -80,7 +80,9 @@ describe('GET /days/:id/legs/:index/alternatives', () => {
     // The leg goes from the start (the hotel) to the one stop; asked for 09:00 Tokyo time.
     const [request] = maps.transitAlternatives.mock.calls[0]!;
     expect(request.origin).toEqual(at(0));
-    expect(request.destination).toEqual(at(60));
+    // The stop goes as its place (Google routes to its entrance), the hotel as a coordinate.
+    expect(request.destination).toMatchObject(at(60));
+    expect(request.destination.placeId).toEqual(expect.any(String));
     expect(request.departureTime).toBe('2027-04-01T00:00:00.000Z');
   });
 

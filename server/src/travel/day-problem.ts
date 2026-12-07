@@ -3,7 +3,7 @@ import { asc, eq } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { categoryPreferences, places, stages, type LiveFrom, type days } from '../db/schema.js';
 import { windowsForDate } from '../google/opening-hours.js';
-import type { OpeningHours } from '../google/types.js';
+import type { OpeningHours, RoutePoint } from '../google/types.js';
 import { resolveStayMinutes } from '../stay.js';
 
 type DayRow = typeof days.$inferSelect;
@@ -48,9 +48,12 @@ export async function loadDayProblem(db: Db, userId: string, day: DayRow): Promi
       preference: preferred.get(stage.category),
       override: stage.stayOverrideMinutes,
     });
+    // The place id goes along with the coordinate, so Google routes to the place's entrance
+    // (a park's coordinate is its middle, far from any road). The solver only reads lat/lng.
+    const location: RoutePoint = { lat: place.lat, lng: place.lng, placeId: place.googlePlaceId };
     return {
       id: stage.id,
-      location: { lat: place.lat, lng: place.lng },
+      location,
       stayMinutes,
       // A booked place is a must, and its booking replaces the place's own opening hours.
       ...(stage.pinnedTime !== null

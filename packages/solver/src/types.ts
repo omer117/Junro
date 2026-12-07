@@ -68,6 +68,8 @@ export type Violation =
   | { stageId: string; kind: 'window_too_short' }
   /** The place is closed on this whole day; no order can fix it. */
   | { stageId: string; kind: 'closed_all_day' }
+  /** No route goes to the place, or none leaves it, in this travel mode. It is left out of the order. */
+  | { stageId: string; kind: 'unreachable' }
   /** We reach the end point after the day end time (even without the optional stops). */
   | { kind: 'past_day_end'; minutesLate: number };
 
@@ -81,7 +83,8 @@ export interface SolveResult {
   /** Sum of minutes late over all stages, plus the minutes past the day end time. */
   totalLateness: number;
   /**
-   * Optional stage ids that were left out, in input order. `solve` fills it; `evaluateOrder`
+   * Stage ids that were left out, in input order: optional ones that did not fit, and any stage
+   * that cannot be reached (flagged `unreachable` in `violations`). `solve` fills it; `evaluateOrder`
    * judges the order it is given and always answers an empty list.
    */
   dropped: string[];

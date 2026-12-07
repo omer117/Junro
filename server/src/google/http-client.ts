@@ -3,6 +3,7 @@ import type {
   MapsClient,
   OpeningHours,
   PlaceSuggestion,
+  RoutePoint,
   TransitOption,
   TransitStep,
 } from './types.js';
@@ -225,9 +226,7 @@ export function createHttpMapsClient(options: HttpMapsClientOptions): MapsClient
         throw new RangeError('A transit route matrix takes at most 100 elements');
       }
 
-      const waypoint = (p: { lat: number; lng: number }) => ({
-        waypoint: { location: { latLng: { latitude: p.lat, longitude: p.lng } } },
-      });
+      const waypoint = (p: RoutePoint) => ({ waypoint: toWaypoint(p) });
       const data = (await call(
         'POST',
         'https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix',
@@ -268,9 +267,7 @@ export function createHttpMapsClient(options: HttpMapsClientOptions): MapsClient
       if (mode === 'transit' && intermediates.length > 0) {
         throw new RangeError('A public transport route cannot have stops in between');
       }
-      const waypoint = (p: { lat: number; lng: number }) => ({
-        location: { latLng: { latitude: p.lat, longitude: p.lng } },
-      });
+      const waypoint = toWaypoint;
       const data = (await call(
         'POST',
         'https://routes.googleapis.com/directions/v2:computeRoutes',
@@ -294,9 +291,7 @@ export function createHttpMapsClient(options: HttpMapsClientOptions): MapsClient
     },
 
     async transitAlternatives({ origin, destination, departureTime }) {
-      const waypoint = (p: { lat: number; lng: number }) => ({
-        location: { latLng: { latitude: p.lat, longitude: p.lng } },
-      });
+      const waypoint = toWaypoint;
       const data = (await call(
         'POST',
         'https://routes.googleapis.com/directions/v2:computeRoutes',
@@ -325,4 +320,11 @@ export function createHttpMapsClient(options: HttpMapsClientOptions): MapsClient
       });
     },
   };
+}
+
+/** A Routes API waypoint: the place itself when we know its id (Google routes to its entrance), else the coordinate. */
+function toWaypoint(p: RoutePoint) {
+  return p.placeId
+    ? { placeId: p.placeId }
+    : { location: { latLng: { latitude: p.lat, longitude: p.lng } } };
 }

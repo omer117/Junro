@@ -2,6 +2,7 @@ import {
   InvalidInputError,
   UnreachableError,
   evaluateOrder,
+  findUnreachable,
   insertStage,
   solve,
   type SolveInput,
@@ -135,15 +136,14 @@ export function solveRouter({ db, redis, maps, limiter }: SolveRouterDeps): Rout
         await tx.update(stages).set({ position }).where(eq(stages.id, stageId));
       }
       // Stops left out have no place in the route; they are remembered, so a reload shows them.
-      // "Keep my order" does not change who is dropped.
-      if (mode === 'full') {
-        for (const stage of solverStages) {
-          const left = result.dropped.includes(stage.id);
-          await tx
-            .update(stages)
-            .set({ dropped: left, ...(left ? { position: null } : {}) })
-            .where(eq(stages.id, stage.id));
-        }
+      // "Keep my order" does not change who is dropped, except a stop it cannot reach at all.
+      for (const stage of solverStages) {
+        const left = result.dropped.includes(stage.id);
+        if (mode === 'minimal' && !left) continue;
+        await tx
+          .update(stages)
+          .set({ dropped: left, ...(left ? { position: null } : {}) })
+          .where(eq(stages.id, stage.id));
       }
       // Remember where the day was replanned from (or forget it), so the saved route matches.
       await tx
@@ -181,7 +181,7 @@ export function solveRouter({ db, redis, maps, limiter }: SolveRouterDeps): Rout
       endArrival: result.endArrival,
       violations: result.violations,
       totalLateness: result.totalLateness,
-      dropped: mode === 'full' ? result.dropped : remaining.droppedIds,
+      dropped: mode === 'full' ? result.dropped : [...remaining.droppedIds, ...result.dropped],
       openToday: openTodayOf(problem.solverStages),
       live,
       ...(legs ? { legs } : {}),
@@ -197,16 +197,27 @@ export function solveRouter({ db, redis, maps, limiter }: SolveRouterDeps): Rout
 /**
  * Keeps the saved order (`savedIds`). Stages that are not in it yet are new: each one goes
  * where it adds the least time. Stages that were removed are simply not there any more.
+ * A stage no road reaches is left out and flagged, like in a full solve.
  */
 function minimalChange(input: SolveInput, savedIds: string[]): SolveResult {
+  const unreachable = new Set(findUnreachable(input));
   const byId = new Map(input.stages.map((s) => [s.id, s]));
-  const placed = savedIds.map((id) => byId.get(id)!);
-  const added = input.stages.filter((s) => !savedIds.includes(s.id));
+  const kept = savedIds.filter((id) => !unreachable.has(id));
+  const placed = kept.map((id) => byId.get(id)!);
+  const added = input.stages.filter((s) => !savedIds.includes(s.id) && !unreachable.has(s.id));
 
-  let order = [...savedIds];
+  let order = kept;
   for (const stage of added) {
     order = insertStage({ ...input, stages: [...placed] }, order, stage).order;
     placed.push(stage);
   }
-  return evaluateOrder({ ...input, stages: placed }, order);
+  const result = evaluateOrder({ ...input, stages: placed }, order);
+  return {
+    ...result,
+    violations: [
+      ...result.violations,
+      ...[...unreachable].map((stageId) => ({ stageId, kind: 'unreachable' as const })),
+    ],
+    dropped: [...unreachable],
+  };
 }

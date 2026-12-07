@@ -1,5 +1,5 @@
 import { evaluateOrder, visitAt } from './evaluate.js';
-import type { SolveInput, SolveResult } from './types.js';
+import type { LatLng, SolveInput, SolveResult, Stage } from './types.js';
 import { UnreachableError, validateInput } from './validate.js';
 
 /**
@@ -37,12 +37,30 @@ export function solve(input: SolveInput): SolveResult {
   const { start, end, startTime, travelTime, endTime } = input;
   validateInput(input);
 
+  // A stop with no road to it (or none out of it) cannot be in any order: it is left out up
+  // front and flagged, so one unreachable place never sinks the whole day.
+  const unreachable = new Set(findUnreachable(input));
+  const flagged = (result: SolveResult): SolveResult =>
+    unreachable.size === 0
+      ? result
+      : {
+          ...result,
+          violations: [
+            ...result.violations,
+            ...[...unreachable].map((stageId) => ({ stageId, kind: 'unreachable' as const })),
+          ],
+        };
+
   // An optional stop that is closed on the whole day cannot be visited: it is dropped up front.
   const stages = input.stages.filter(
-    (stage) => !(stage.priority === 'optional' && stage.closedAllDay),
+    (stage) => !(stage.priority === 'optional' && stage.closedAllDay) && !unreachable.has(stage.id),
   );
   const n = stages.length;
-  if (n === 0) return withDropped(input, evaluateOrder(input, []), []);
+  if (n === 0) {
+    // Nothing left to visit: the day is just start -> end, and that leg must exist.
+    if (!Number.isFinite(travelTime(start, end, startTime))) throw new UnreachableError();
+    return flagged(withDropped(input, evaluateOrder(input, []), []));
+  }
 
   // Bit i is set for the must stops. A subset is allowed only if it contains all of them.
   let mustMask = 0;
@@ -125,7 +143,45 @@ export function solve(input: SolveInput): SolveResult {
     order.push(stages[label.stage]!.id);
   order.reverse();
 
-  return withDropped(input, evaluateOrder(input, order), order);
+  return flagged(withDropped(input, evaluateOrder(input, order), order));
+}
+
+/**
+ * Stage ids (in input order) that no route can visit: the stage cannot be reached from the start,
+ * or the end cannot be reached from it, going through other stages if needed. Travel times are
+ * asked at the day start time; this is about whether a road exists at all, not about when.
+ *
+ * Two searches over the "there is a finite travel time" graph: forwards from the start, and
+ * backwards from the end. A stage must be found by both. O(n^2) travel-time calls.
+ */
+export function findUnreachable(input: SolveInput): string[] {
+  const { start, end, startTime, stages, travelTime } = input;
+  const road = (from: LatLng, to: LatLng) => Number.isFinite(travelTime(from, to, startTime));
+
+  const search = (fromOutside: (s: Stage) => boolean, step: (a: Stage, b: Stage) => boolean) => {
+    const found = new Set(stages.filter(fromOutside));
+    const queue = [...found];
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      for (const next of stages) {
+        if (!found.has(next) && step(current, next)) {
+          found.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    return found;
+  };
+
+  const fromStart = search(
+    (s) => road(start, s.location),
+    (a, b) => road(a.location, b.location),
+  );
+  const toEnd = search(
+    (s) => road(s.location, end),
+    (a, b) => road(b.location, a.location),
+  );
+  return stages.filter((s) => !fromStart.has(s) || !toEnd.has(s)).map((s) => s.id);
 }
 
 /** Every stop that is not in the order was dropped (only optional ones can be), in input order. */

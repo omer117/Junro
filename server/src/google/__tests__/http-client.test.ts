@@ -181,6 +181,20 @@ describe('routeMatrix', () => {
     });
   });
 
+  it('sends a point with a Google place id as the place, so Google routes to its entrance', async () => {
+    // A national park's coordinate is the middle of the park, far from any road. Given the
+    // place id, Google routes to the place's own entrance instead.
+    const fetch = fakeFetch(200, answer);
+    const client = createHttpMapsClient({ apiKey: 'KEY', fetch });
+    const park = { ...b, placeId: 'ChIJ-park' };
+
+    await client.routeMatrix({ origins: [a, park], destinations: [a, park], mode: 'driving' });
+
+    const body = JSON.parse(String(fetch.mock.calls[0]![1]?.body));
+    expect(body.origins[1]).toEqual({ waypoint: { placeId: 'ChIJ-park' } });
+    expect(body.destinations[1]).toEqual({ waypoint: { placeId: 'ChIJ-park' } });
+  });
+
   it('uses the cheaper traffic-unaware preference for driving', async () => {
     const fetch = fakeFetch(200, answer);
     const client = createHttpMapsClient({ apiKey: 'KEY', fetch });

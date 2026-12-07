@@ -1,4 +1,4 @@
-import { evaluateOrder, type SolveInput } from '@junro/solver';
+import { evaluateOrder, findUnreachable, type SolveInput } from '@junro/solver';
 import { Router } from 'express';
 import { requireAuth } from '../auth/require-auth.js';
 import type { Db } from '../db/client.js';
@@ -25,8 +25,17 @@ export function routeRouter(db: Db, redis?: RedisHandle): Router {
   router.get('/days/:dayId/route', async (req, res) => {
     const day = await requireOwnedDay(db, req.user!.id, uuidParam(req.params.dayId));
     const problem = await loadDayProblem(db, req.user!.id, day);
-    const { start, end, startTime, solverStages, savedIds, live, endTime, droppedIds } =
-      remainingOf(problem, day, day.liveFrom);
+    const {
+      start,
+      end,
+      startTime,
+      solverStages,
+      candidateStages,
+      savedIds,
+      live,
+      endTime,
+      droppedIds,
+    } = remainingOf(problem, day, day.liveFrom);
     // "No route yet" is a normal answer, so it is 204 (No Content), not an error: browsers show a
     // 404 as a red error in the console every time the day screen asks.
     const noRoute = () => res.status(204).end();
@@ -66,6 +75,39 @@ export function routeRouter(db: Db, redis?: RedisHandle): Router {
     };
     const result = evaluateOrder(input, savedIds);
 
+    // Say again why a left-out stop has no road to it. Its travel times were cached when the day
+    // was solved; if they are gone, the stop is simply shown as left out.
+    let unreachable: string[] = [];
+    if (droppedIds.length > 0) {
+      const allPoints = [start, end, ...candidateStages.map((s) => s.location)];
+      const allTimes =
+        day.travelMode === 'transit'
+          ? (
+              await readCachedHybridTimes({
+                db,
+                redis,
+                dayId: day.id,
+                points: allPoints,
+                departureTime: departureTime!,
+              })
+            )?.travelTime
+          : await readCachedTravelTimes({
+              db,
+              redis,
+              dayId: day.id,
+              mode: day.travelMode,
+              points: allPoints,
+            });
+      if (allTimes) {
+        const dropped = new Set(droppedIds);
+        unreachable = findUnreachable({
+          ...input,
+          stages: candidateStages,
+          travelTime: allTimes,
+        }).filter((id) => dropped.has(id));
+      }
+    }
+
     const byId = new Map(solverStages.map((s) => [s.id, s]));
     const route = [start, ...result.order.map((id) => byId.get(id)!.location), end];
     const legs = hybrid ? legsOf(route, hybrid) : null;
@@ -79,7 +121,10 @@ export function routeRouter(db: Db, redis?: RedisHandle): Router {
       order: result.order,
       visits: result.visits,
       endArrival: result.endArrival,
-      violations: result.violations,
+      violations: [
+        ...result.violations,
+        ...unreachable.map((stageId) => ({ stageId, kind: 'unreachable' as const })),
+      ],
       totalLateness: result.totalLateness,
       dropped: droppedIds,
       openToday: openTodayOf(problem.solverStages),

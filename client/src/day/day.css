@@ -707,6 +707,12 @@
   font-weight: 600;
 }
 
+/* A warning inside the left-out list keeps the warning colour (not the list's muted text). */
+.dropped-stops .route-summary__note--warn {
+  flex-basis: 100%;
+  color: var(--warning-text);
+}
+
 .day-end {
   display: flex;
   flex-wrap: wrap;

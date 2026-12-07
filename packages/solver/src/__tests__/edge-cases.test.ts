@@ -92,12 +92,15 @@ describe('unreachable legs (travel time is Infinity or NaN)', () => {
     expect(result.order).toEqual(['B', 'A']);
   });
 
-  it('throws UnreachableError when a stage cannot be reached at all', () => {
+  it('leaves out and flags a stage that cannot be reached at all', () => {
     const stages = [stageAt('A', 10, 5)];
-    expect(() => solve(base(stages, { travelTime: blocked(10) }))).toThrow(UnreachableError);
+    const result = solve(base(stages, { travelTime: blocked(10) }));
+    expect(result.order).toEqual([]);
+    expect(result.dropped).toEqual(['A']);
+    expect(result.violations).toContainEqual({ stageId: 'A', kind: 'unreachable' });
   });
 
-  it('treats NaN as unreachable', () => {
+  it('treats NaN as unreachable (and throws when even the end cannot be reached)', () => {
     const travelTime: SolveInput['travelTime'] = () => NaN;
     expect(() => solve(base([stageAt('A', 10, 5)], { travelTime }))).toThrow(UnreachableError);
   });

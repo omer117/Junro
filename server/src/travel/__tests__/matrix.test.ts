@@ -254,6 +254,30 @@ describe('loadTravelTimes', () => {
     expect(maps.routeMatrix).not.toHaveBeenCalled();
   });
 
+  it('asks again for times stored before stops were sent as places (an old "no route" is not trusted)', async () => {
+    // Before, stops went to Google as bare coordinates: the middle of a national park had "no
+    // route". That answer was stored without a version and must not stay forever.
+    const { maps } = setup();
+    const dayId = await newDay();
+    await db.insert(routeMatrixCache).values({
+      dayId,
+      travelMode: 'walking',
+      inputHash: 'old',
+      matrix: { points: ['10.00000,0.00000', '10.00000,99.00000'], entries: [[0, 1, null]] },
+    });
+
+    const travel = await loadTravelTimes({
+      db,
+      maps,
+      dayId,
+      mode: 'walking',
+      points: [p(0), p(99)],
+    });
+
+    expect(travel(p(0), p(99), 0)).toBe(99);
+    expect(elementsAsked(maps)).toBe(4);
+  });
+
   it('stores the matrix against the day', async () => {
     const { maps } = setup();
     const dayId = await newDay();

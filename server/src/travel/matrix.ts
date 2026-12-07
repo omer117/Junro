@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { LatLng, TravelTimeFn } from '@junro/solver';
 import type { Db } from '../db/client.js';
 import type { TravelMode } from '../db/schema.js';
-import type { MapsClient } from '../google/types.js';
+import type { MapsClient, RoutePoint } from '../google/types.js';
 import type { RedisHandle } from '../redis.js';
 import { readMatrix, readMatrixFromDb, writeMatrix } from './matrix-cache.js';
 
@@ -16,10 +16,18 @@ const MAX_STORED_POINTS = 40;
 const pointKey = (p: LatLng): string => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
 
 /**
+ * The format of what is stored. 2: stops are sent to Google as places (see RoutePoint). Times
+ * stored without it were asked with bare coordinates; a "no route" among them may be wrong (the
+ * middle of a park), so they are not used and are asked again, once.
+ */
+export const MATRIX_VERSION = 2;
+
+/**
  * What is stored in route_matrix_cache.matrix. Only pairs we have paid for are listed;
  * `null` means Google said there is no route. Seconds, as Google reports them.
  */
 interface StoredMatrix {
+  version?: number;
   points: string[];
   entries: Array<[origin: number, destination: number, seconds: number | null]>;
 }
@@ -46,11 +54,11 @@ export async function loadTravelTimes(args: {
   dayId: string;
   mode: TravelMode;
   /** Start, every stage, and end. Duplicates (start = end) are merged. */
-  points: LatLng[];
+  points: RoutePoint[];
 }): Promise<TravelTimeFn> {
   const { db, redis, maps, dayId, mode } = args;
 
-  const needed = new Map<string, LatLng>();
+  const needed = new Map<string, RoutePoint>();
   for (const point of args.points) {
     if (!needed.has(pointKey(point))) needed.set(pointKey(point), point);
   }
@@ -126,7 +134,7 @@ export async function readCachedTravelTimes(args: {
   redis?: RedisHandle | undefined;
   dayId: string;
   mode: TravelMode;
-  points: LatLng[];
+  points: RoutePoint[];
 }): Promise<TravelTimeFn | null> {
   const keys = [...new Set(args.points.map(pointKey))];
   if (keys.length < 2) return () => 0;
@@ -168,10 +176,11 @@ async function load(
       fill(into, stored);
     }
   }
-  return stored.points;
+  return stored.version === MATRIX_VERSION ? stored.points : [];
 }
 
 function fill(into: Map<string, number>, stored: StoredMatrix): void {
+  if (stored.version !== MATRIX_VERSION) return;
   for (const [from, to, value] of stored.entries) {
     into.set(`${stored.points[from]}|${stored.points[to]}`, value ?? Infinity);
   }
@@ -201,7 +210,7 @@ async function save(
     }
   }
 
-  const matrix: StoredMatrix = { points, entries };
+  const matrix: StoredMatrix = { version: MATRIX_VERSION, points, entries };
   const inputHash = createHash('sha256').update(points.slice().sort().join(';')).digest('hex');
   await writeMatrix(db, redis, dayId, mode, inputHash, matrix);
 }

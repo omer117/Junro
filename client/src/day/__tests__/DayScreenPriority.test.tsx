@@ -222,6 +222,29 @@ describe('stops that did not fit today', () => {
     expect(screen.queryByRole('heading', { name: 'Update your route' })).not.toBeInTheDocument();
   });
 
+  it('says in words when no road reaches a stop, and does not offer to make it a must', async () => {
+    const parkStages = [
+      stage('s1', 'Senso-ji', 0),
+      stage('s2', 'Daisetsuzan', null, { dropped: true }),
+    ];
+    const saved = route({
+      order: ['s1'],
+      visits: [{ stageId: 's1', arrival: 560, serviceStart: 560, departure: 600, waited: 0 }],
+      violations: [{ stageId: 's2', kind: 'unreachable' }],
+      dropped: ['s2'],
+    });
+    setup({ stages: parkStages, saved });
+
+    const heading = await screen.findByRole('heading', { name: "Didn't fit today" });
+    const item = within(heading.closest('section')!).getByText('Daisetsuzan').closest('li')!;
+
+    expect(item).toHaveTextContent(/no route reaches it on foot/i);
+    expect(item).toHaveTextContent(/add its entrance or parking/i);
+    expect(
+      within(item).queryByRole('button', { name: 'Make Daisetsuzan a must' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('draws a left-out stop on the map without a number, and numbers the others', async () => {
     const { lastMarkers } = setup({ stages: droppedStages, saved: savedWithDrop });
 

@@ -1,6 +1,15 @@
 import type { LatLng } from '@junro/solver';
 import type { TravelMode } from '../db/schema.js';
 
+/**
+ * A point to route to or from. With `placeId` (a Google place id) Google routes to the place's
+ * own entrance or parking; without it, to the road nearest the coordinate. That matters for big
+ * places such as national parks, whose coordinate is the middle of the park, far from any road.
+ */
+export interface RoutePoint extends LatLng {
+  placeId?: string | undefined;
+}
+
 /** One suggestion from the search box. */
 export interface PlaceSuggestion {
   googlePlaceId: string;
@@ -69,25 +78,25 @@ export interface MapsClient {
    * is no route. Billed per element (origins x destinations).
    */
   routeMatrix(input: {
-    origins: LatLng[];
-    destinations: LatLng[];
+    origins: RoutePoint[];
+    destinations: RoutePoint[];
     mode: TravelMode;
     /** Public transport only: the exact moment to leave (ISO timestamp). Timetables depend on it. */
     departureTime?: string;
   }): Promise<number[][]>;
   /** The route through the stops in order, as an encoded polyline for the map. One call. */
   computeRoute(input: {
-    origin: LatLng;
-    destination: LatLng;
-    intermediates: LatLng[];
+    origin: RoutePoint;
+    destination: RoutePoint;
+    intermediates: RoutePoint[];
     mode: TravelMode;
     /** Public transport only (and no stops in between: Google does not allow them). */
     departureTime?: string;
   }): Promise<string>;
   /** Up to a few ways of going from A to B by public transport, as Google ranks them. One call. */
   transitAlternatives(input: {
-    origin: LatLng;
-    destination: LatLng;
+    origin: RoutePoint;
+    destination: RoutePoint;
     departureTime: string;
   }): Promise<TransitOption[]>;
 }
