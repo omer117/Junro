@@ -5,6 +5,9 @@ export type TravelMode = 'walking' | 'driving' | 'transit';
 export interface Trip {
   id: string;
   name: string;
+  /** 'YYYY-MM-DD'. Every day and stay of the trip falls between them. Null for an older trip. */
+  startDate?: string | null;
+  endDate?: string | null;
   createdAt: string;
   /** Where the trip starts and ends, when the person has said. */
   origin?: Airport | null;

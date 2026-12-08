@@ -36,7 +36,9 @@ async function setup(redisDep: RedisHandle | undefined) {
   });
   const app = createTestApp(db, { maps, ...(redisDep ? { redis: redisDep } : {}) });
   const { agent } = await signInAs(db, app);
-  const { body: trip } = await agent.post('/trips').send({ name: 'T' });
+  const { body: trip } = await agent
+    .post('/trips')
+    .send({ name: 'T', startDate: '2027-01-01', endDate: '2027-12-31' });
   const { body: day } = await agent.post(`/trips/${trip.id}/days`).send({
     date: '2027-04-01',
     start: { lat: 10, lng: 0 },

@@ -59,7 +59,9 @@ async function newPlace(x: number, openingHours?: OpeningHours) {
 async function setup(maps = goodMaps(), overrides: Parameters<typeof createTestApp>[1] = {}) {
   const app = createTestApp(db, { maps, ...overrides });
   const { agent, user } = await signInAs(db, app);
-  const { body: trip } = await agent.post('/trips').send({ name: 'Japan' });
+  const { body: trip } = await agent
+    .post('/trips')
+    .send({ name: 'Japan', startDate: '2027-01-01', endDate: '2027-12-31' });
   const { body: day } = await agent.post(`/trips/${trip.id}/days`).send(dayBody);
 
   const addStage = async (
@@ -432,7 +434,9 @@ describe('POST /days/:id/solve', () => {
     it('answers 503 when Google is not configured', async () => {
       const app = createTestApp(db);
       const { agent } = await signInAs(db, app);
-      const { body: trip } = await agent.post('/trips').send({ name: 'T' });
+      const { body: trip } = await agent
+        .post('/trips')
+        .send({ name: 'T', startDate: '2027-01-01', endDate: '2027-12-31' });
       const { body: day } = await agent.post(`/trips/${trip.id}/days`).send(dayBody);
 
       const res = await agent.post(`/days/${day.id}/solve`).send({ mode: 'full' });

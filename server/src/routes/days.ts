@@ -5,6 +5,7 @@ import { requireAuth } from '../auth/require-auth.js';
 import type { Db } from '../db/client.js';
 import { TRAVEL_MODES, days, stages } from '../db/schema.js';
 import { HttpError } from '../errors.js';
+import { checkInsideTrip, checkNotInStay } from '../trip-dates.js';
 import { validateBody } from '../validate.js';
 import { uuidParam } from './helpers.js';
 import { requireOwnedDay, requireOwnedTrip } from './ownership.js';
@@ -100,6 +101,8 @@ export function daysRouter(db: Db): Router {
   router.post('/trips/:tripId/days', validateBody(dayBody), async (req, res) => {
     const trip = await requireOwnedTrip(db, req.user!.id, uuidParam(req.params.tripId));
     const body = req.body as z.infer<typeof dayBody>;
+    checkInsideTrip(trip, body.date, body.date, 'date');
+    await checkNotInStay(db, trip.id, body.date);
     const [row] = await db
       .insert(days)
       .values({
@@ -129,6 +132,20 @@ export function daysRouter(db: Db): Router {
   router.patch('/days/:id', validateBody(dayPatch), async (req, res) => {
     const day = await requireOwnedDay(db, req.user!.id, uuidParam(req.params.id));
     const body = req.body as z.infer<typeof dayPatch>;
+
+    // A new date stays inside the trip. A day of a stay keeps its date: the stay owns its dates.
+    if (body.date !== undefined && body.date !== day.date) {
+      if (day.segmentId) {
+        throw new HttpError(409, 'date_in_stay', "A day of a stay keeps the stay's dates");
+      }
+      checkInsideTrip(
+        await requireOwnedTrip(db, req.user!.id, day.tripId),
+        body.date,
+        body.date,
+        'date',
+      );
+      await checkNotInStay(db, day.tripId, body.date);
+    }
 
     // The day must end after it starts, whichever of the two is being changed.
     const startTime = body.startTime ?? day.startTime;

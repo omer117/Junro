@@ -165,13 +165,19 @@ describe('TripsHome', () => {
       await screen.findByRole('heading', { name: /plan your first trip/i }),
     ).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/trip name/i), '  Japan  ');
+    await userEvent.type(screen.getByLabelText('First day'), '2027-04-01');
+    await userEvent.type(screen.getByLabelText('Last day'), '2027-04-10');
     await userEvent.click(screen.getByRole('button', { name: /create trip/i }));
 
     expect(calls).toContain('POST /api/trips');
     const post = (fetch as ReturnType<typeof vi.fn>).mock.calls.find(
       ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
     )!;
-    expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ name: 'Japan' });
+    expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({
+      name: 'Japan',
+      startDate: '2027-04-01',
+      endDate: '2027-04-10',
+    });
   });
 
   it('will not create a trip without a name', async () => {

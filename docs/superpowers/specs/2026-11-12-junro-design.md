@@ -19,11 +19,17 @@ Why it exists:
 
 - Accounts, with trips saved per user.
 - Trip → days → each day has a start point, an end point and a start time.
+- A trip has a first and a last date (at most a year apart). Every day and stay falls between
+  them, a stay keeps its own dates, and a day of its own never shares a date with a stay. An
+  older trip without dates gets the range of its days.
 - Add stages (places) to a day by searching Google Places; each stage has a category from a
   fixed list.
 - "Find my route" computes the fastest order from start to end and shows it on the map with an
   animation.
 - Opening hours are respected; stages that cannot fit are flagged, not dropped.
+- Stops are routed to their Google place (its entrance or parking), not to its bare coordinate.
+  A stop that no route reaches in the day's travel mode is left out of the order and flagged
+  with what to do instead; it never fails the whole day.
 - Editing a day that already has a route offers two modes: **minimal change** or **full
   recalculation**.
 - Mid-day recalculation from the user's current location, ignoring completed stages.

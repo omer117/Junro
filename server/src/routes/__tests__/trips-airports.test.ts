@@ -25,7 +25,9 @@ describe('the route of a trip (origin and destination airports)', () => {
   it('has no airports until they are set', async () => {
     const { agent } = await signInAs(db, app);
 
-    const res = await agent.post('/trips').send({ name: 'Japan' });
+    const res = await agent
+      .post('/trips')
+      .send({ name: 'Japan', startDate: '2027-01-01', endDate: '2027-12-31' });
 
     expect(res.status).toBe(201);
     expect(res.body.origin).toBeNull();
@@ -35,9 +37,13 @@ describe('the route of a trip (origin and destination airports)', () => {
   it('is created with an origin and a destination, written out for the client', async () => {
     const { agent } = await signInAs(db, app);
 
-    const res = await agent
-      .post('/trips')
-      .send({ name: 'Japan', originAirport: 'TLV', destinationAirport: 'HND' });
+    const res = await agent.post('/trips').send({
+      name: 'Japan',
+      startDate: '2027-01-01',
+      endDate: '2027-12-31',
+      originAirport: 'TLV',
+      destinationAirport: 'HND',
+    });
 
     expect(res.status).toBe(201);
     expect(res.body.origin).toEqual(TLV);
@@ -47,7 +53,12 @@ describe('the route of a trip (origin and destination airports)', () => {
   it('accepts a code in lower case', async () => {
     const { agent } = await signInAs(db, app);
 
-    const res = await agent.post('/trips').send({ name: 'Japan', originAirport: 'tlv' });
+    const res = await agent.post('/trips').send({
+      name: 'Japan',
+      startDate: '2027-01-01',
+      endDate: '2027-12-31',
+      originAirport: 'tlv',
+    });
 
     expect(res.body.origin.iata).toBe('TLV');
   });
@@ -59,7 +70,9 @@ describe('the route of a trip (origin and destination airports)', () => {
   ])('refuses %s', async (_name, airports) => {
     const { agent } = await signInAs(db, app);
 
-    const res = await agent.post('/trips').send({ name: 'Japan', ...airports });
+    const res = await agent
+      .post('/trips')
+      .send({ name: 'Japan', startDate: '2027-01-01', endDate: '2027-12-31', ...airports });
 
     expect(res.status).toBe(400);
     expect(['unknown_airport', 'validation_error', 'same_airport']).toContain(res.body.error.code);
@@ -67,9 +80,13 @@ describe('the route of a trip (origin and destination airports)', () => {
 
   it('is shown in the list and in the single trip', async () => {
     const { agent } = await signInAs(db, app);
-    const { body: trip } = await agent
-      .post('/trips')
-      .send({ name: 'Japan', originAirport: 'TLV', destinationAirport: 'HND' });
+    const { body: trip } = await agent.post('/trips').send({
+      name: 'Japan',
+      startDate: '2027-01-01',
+      endDate: '2027-12-31',
+      originAirport: 'TLV',
+      destinationAirport: 'HND',
+    });
 
     expect((await agent.get('/trips')).body[0].origin.iata).toBe('TLV');
     expect((await agent.get(`/trips/${trip.id}`)).body.destination.iata).toBe('HND');
@@ -77,7 +94,9 @@ describe('the route of a trip (origin and destination airports)', () => {
 
   it('can be set, changed and cleared afterwards, without touching the name', async () => {
     const { agent } = await signInAs(db, app);
-    const { body: trip } = await agent.post('/trips').send({ name: 'Japan' });
+    const { body: trip } = await agent
+      .post('/trips')
+      .send({ name: 'Japan', startDate: '2027-01-01', endDate: '2027-12-31' });
 
     const set = await agent
       .patch(`/trips/${trip.id}`)
@@ -95,9 +114,13 @@ describe('the route of a trip (origin and destination airports)', () => {
 
   it('refuses a change that would make origin and destination the same', async () => {
     const { agent } = await signInAs(db, app);
-    const { body: trip } = await agent
-      .post('/trips')
-      .send({ name: 'Japan', originAirport: 'TLV', destinationAirport: 'HND' });
+    const { body: trip } = await agent.post('/trips').send({
+      name: 'Japan',
+      startDate: '2027-01-01',
+      endDate: '2027-12-31',
+      originAirport: 'TLV',
+      destinationAirport: 'HND',
+    });
 
     const res = await agent.patch(`/trips/${trip.id}`).send({ destinationAirport: 'TLV' });
 
@@ -107,7 +130,12 @@ describe('the route of a trip (origin and destination airports)', () => {
 
   it('a rename alone still works as before', async () => {
     const { agent } = await signInAs(db, app);
-    const { body: trip } = await agent.post('/trips').send({ name: 'Japan', originAirport: 'TLV' });
+    const { body: trip } = await agent.post('/trips').send({
+      name: 'Japan',
+      startDate: '2027-01-01',
+      endDate: '2027-12-31',
+      originAirport: 'TLV',
+    });
 
     const res = await agent.patch(`/trips/${trip.id}`).send({ name: 'Kyoto' });
 
@@ -116,7 +144,9 @@ describe('the route of a trip (origin and destination airports)', () => {
 
   it('refuses an empty change', async () => {
     const { agent } = await signInAs(db, app);
-    const { body: trip } = await agent.post('/trips').send({ name: 'Japan' });
+    const { body: trip } = await agent
+      .post('/trips')
+      .send({ name: 'Japan', startDate: '2027-01-01', endDate: '2027-12-31' });
 
     await agent.patch(`/trips/${trip.id}`).send({}).expect(400);
   });
