@@ -49,6 +49,12 @@ function server(handlers: Record<string, (init?: RequestInit) => Response>) {
   return requests;
 }
 
+/** Fills the two dates of the trip. */
+async function typeDates(first = '2027-04-01', last = '2027-04-10') {
+  await userEvent.type(screen.getByLabelText('First day'), first);
+  await userEvent.type(screen.getByLabelText('Last day'), last);
+}
+
 function renderForm(props: Partial<Parameters<typeof TripForm>[0]> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const onDone = vi.fn();
@@ -69,6 +75,7 @@ describe('TripForm (new trip)', () => {
     const onDone = renderForm();
 
     await userEvent.type(screen.getByLabelText(/trip name/i), 'Japan');
+    await typeDates();
     await userEvent.type(screen.getByLabelText('From'), 'tel');
     await userEvent.click(await screen.findByRole('button', { name: /TLV/ }));
     await userEvent.type(screen.getByLabelText('To'), 'tok');
@@ -76,7 +83,13 @@ describe('TripForm (new trip)', () => {
     await userEvent.click(screen.getByRole('button', { name: /create trip/i }));
 
     const post = requests.find((r) => r.method === 'POST')!;
-    expect(post.body).toEqual({ name: 'Japan', originAirport: 'TLV', destinationAirport: 'HND' });
+    expect(post.body).toEqual({
+      name: 'Japan',
+      startDate: '2027-04-01',
+      endDate: '2027-04-10',
+      originAirport: 'TLV',
+      destinationAirport: 'HND',
+    });
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
   });
 
@@ -88,10 +101,39 @@ describe('TripForm (new trip)', () => {
     renderForm();
 
     await userEvent.type(screen.getByLabelText(/trip name/i), 'Japan');
+    await typeDates();
     await userEvent.click(screen.getByRole('button', { name: /create trip/i }));
 
     await vi.waitFor(() => expect(requests.some((r) => r.method === 'POST')).toBe(true));
-    expect(requests.find((r) => r.method === 'POST')!.body).toEqual({ name: 'Japan' });
+    expect(requests.find((r) => r.method === 'POST')!.body).toEqual({
+      name: 'Japan',
+      startDate: '2027-04-01',
+      endDate: '2027-04-10',
+    });
+  });
+
+  it('asks for the dates of the trip', async () => {
+    const requests = server({});
+    renderForm();
+
+    await userEvent.type(screen.getByLabelText(/trip name/i), 'Japan');
+    await userEvent.click(screen.getByRole('button', { name: /create trip/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/first and last day/i);
+    expect(requests.filter((r) => r.method === 'POST')).toHaveLength(0);
+  });
+
+  it('refuses a last day before the first, and lets the last-day picker start at the first day', async () => {
+    const requests = server({});
+    renderForm();
+
+    await userEvent.type(screen.getByLabelText(/trip name/i), 'Japan');
+    await typeDates('2027-04-10', '2027-04-01');
+    await userEvent.click(screen.getByRole('button', { name: /create trip/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/end on or after/i);
+    expect(screen.getByLabelText('Last day')).toHaveAttribute('min', '2027-04-10');
+    expect(requests.filter((r) => r.method === 'POST')).toHaveLength(0);
   });
 
   it('asks for a name', async () => {
@@ -114,6 +156,7 @@ describe('TripForm (new trip)', () => {
     renderForm();
 
     await userEvent.type(screen.getByLabelText(/trip name/i), 'Japan');
+    await typeDates();
     await userEvent.click(screen.getByRole('button', { name: /create trip/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/must differ/i);
@@ -121,7 +164,15 @@ describe('TripForm (new trip)', () => {
 });
 
 describe('TripForm (editing a trip)', () => {
-  const trip: Trip = { id: 't1', name: 'Japan', createdAt: 'x', origin: TLV, destination: null };
+  const trip: Trip = {
+    id: 't1',
+    name: 'Japan',
+    startDate: '2027-04-01',
+    endDate: '2027-04-10',
+    createdAt: 'x',
+    origin: TLV,
+    destination: null,
+  };
 
   it('starts with the trip as it is, and saves only the change', async () => {
     const requests = server({
@@ -136,11 +187,31 @@ describe('TripForm (editing a trip)', () => {
     await userEvent.click(screen.getByRole('button', { name: /save trip/i }));
 
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(screen.getByLabelText('First day')).toHaveValue('2027-04-01');
     expect(requests.find((r) => r.method === 'PATCH')!.body).toEqual({
       name: 'Japan',
+      startDate: '2027-04-01',
+      endDate: '2027-04-10',
       originAirport: 'TLV',
       destinationAirport: 'HND',
     });
+  });
+
+  it('explains when new dates would leave some days outside the trip', async () => {
+    server({
+      'PATCH /api/trips/t1': () =>
+        json(409, {
+          error: {
+            code: 'days_outside_trip',
+            message: 'Some days of this trip fall outside these dates. Move or delete them first.',
+          },
+        }),
+    });
+    renderForm({ trip });
+
+    await userEvent.click(screen.getByRole('button', { name: /save trip/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/fall outside these dates/i);
   });
 
   it('clears an airport that was removed', async () => {

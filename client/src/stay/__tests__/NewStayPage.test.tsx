@@ -30,6 +30,17 @@ function setup(create: () => Response = () => json(201, { id: 'newstay' })) {
       }
       if (url === '/api/places' && method === 'POST') return json(201, hotel);
       if (url === '/api/trips/t1/segments' && method === 'POST') return create();
+      if (url === '/api/trips' && method === 'GET') {
+        return json(200, [
+          {
+            id: 't1',
+            name: 'Japan',
+            startDate: '2027-04-01',
+            endDate: '2027-04-10',
+            createdAt: 'x',
+          },
+        ]);
+      }
       return json(404, { error: { code: 'not_found', message: 'x' } });
     }),
   );
@@ -91,5 +102,28 @@ describe('NewStayPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /create stay/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/already uses some of these dates/i);
+  });
+
+  it('offers only first days that leave the whole stay inside the trip', async () => {
+    setup();
+
+    const first = screen.getByLabelText(/first day/i);
+    await vi.waitFor(() => expect(first).toHaveAttribute('min', '2027-04-01'));
+    // 3 days by default: the last possible first day is 8 April.
+    expect(first).toHaveAttribute('max', '2027-04-08');
+  });
+
+  it('refuses a stay that runs past the end of the trip, before sending', async () => {
+    const requests = setup();
+    await vi.waitFor(() => expect(screen.getByLabelText(/first day/i)).toHaveAttribute('min'));
+    await fillIn('Kyoto');
+    await userEvent.clear(screen.getByLabelText(/first day/i));
+    await userEvent.type(screen.getByLabelText(/first day/i), '2027-04-09');
+    await userEvent.click(screen.getByRole('button', { name: /create stay/i }));
+
+    expect(
+      screen.getByText('Choose dates between Thu, Apr 1 and Sat, Apr 10, the dates of your trip.'),
+    ).toBeInTheDocument();
+    expect(requests.some((r) => r.method === 'POST' && r.url.endsWith('/segments'))).toBe(false);
   });
 });

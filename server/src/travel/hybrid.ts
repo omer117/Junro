@@ -1,9 +1,9 @@
 import type { LatLng, TravelTimeFn } from '@junro/solver';
 import type { Db } from '../db/client.js';
-import type { MapsClient } from '../google/types.js';
+import type { MapsClient, RoutePoint } from '../google/types.js';
 import type { RedisHandle } from '../redis.js';
 import { readMatrix, readMatrixFromDb, writeMatrix } from './matrix-cache.js';
-import { loadTravelTimes, readCachedTravelTimes } from './matrix.js';
+import { loadTravelTimes, MATRIX_VERSION, readCachedTravelTimes } from './matrix.js';
 
 /** Closer than this on foot (minutes) and public transport is not even asked about. */
 export const WALK_ENOUGH_MINUTES = 10;
@@ -18,6 +18,8 @@ const slotOf = (departureTime: string): string => departureTime.slice(0, 13);
 
 /** What is stored for public transport: only pairs we asked about; `null` = Google found no route. */
 interface StoredTransit {
+  /** See MATRIX_VERSION: an older store is asked again. */
+  version?: number;
   slot: string;
   points: string[];
   entries: Array<[from: number, to: number, seconds: number | null]>;
@@ -83,7 +85,7 @@ export async function loadHybridTimes(args: {
   redis?: RedisHandle | undefined;
   maps: MapsClient;
   dayId: string;
-  points: LatLng[];
+  points: RoutePoint[];
   /** The moment to leave (ISO timestamp), for the timetables. */
   departureTime: string;
   walkEnough?: number;
@@ -144,7 +146,7 @@ export async function readCachedHybridTimes(args: {
   db: Db;
   redis?: RedisHandle | undefined;
   dayId: string;
-  points: LatLng[];
+  points: RoutePoint[];
   departureTime: string;
   walkEnough?: number;
 }): Promise<HybridTimes | null> {
@@ -180,8 +182,8 @@ export async function readCachedHybridTimes(args: {
   return transitKnown() ? combine(walk, seconds) : null;
 }
 
-function uniquePoints(points: LatLng[]): LatLng[] {
-  const seen = new Map<string, LatLng>();
+function uniquePoints(points: RoutePoint[]): RoutePoint[] {
+  const seen = new Map<string, RoutePoint>();
   for (const point of points) if (!seen.has(pointKey(point))) seen.set(pointKey(point), point);
   return [...seen.values()];
 }
@@ -203,7 +205,7 @@ async function loadTransit(
   if (!found) return [];
 
   const use = (stored: StoredTransit): string[] => {
-    if (stored.slot !== slot) return [];
+    if (stored.slot !== slot || stored.version !== MATRIX_VERSION) return [];
     for (const [from, to, value] of stored.entries) {
       into.set(`${stored.points[from]}|${stored.points[to]}`, value ?? Infinity);
     }
@@ -244,6 +246,6 @@ async function saveTransit(
     }
   }
 
-  const matrix: StoredTransit = { slot, points, entries };
+  const matrix: StoredTransit = { version: MATRIX_VERSION, slot, points, entries };
   await writeMatrix(db, redis, dayId, 'transit', slot, matrix);
 }

@@ -130,6 +130,12 @@ export const trips = pgTable(
     destinationAirport: text('destination_airport').references(() => airports.iataCode, {
       onDelete: 'set null',
     }),
+    /**
+     * The trip's first and last date ('YYYY-MM-DD'). Every day and stay falls between them.
+     * New trips always have both; an older trip with no days yet may have neither.
+     */
+    startDate: date('start_date'),
+    endDate: date('end_date'),
     createdAt: createdAt(),
   },
   (t) => [index('trips_user_idx').on(t.userId)],

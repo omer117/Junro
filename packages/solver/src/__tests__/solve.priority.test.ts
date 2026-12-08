@@ -3,7 +3,6 @@ import { evaluateOrder } from '../evaluate.js';
 import { solve } from '../solve.js';
 import { lineTravel, loc, permutations, seededRandom, stageAt } from './test-utils.js';
 import type { SolveInput, Stage } from '../types.js';
-import { UnreachableError } from '../validate.js';
 
 const must = (id: string, x: number, stay: number, window?: { open: number; close: number }) =>
   ({ ...stageAt(id, x, stay, window), priority: 'must' }) satisfies Stage;
@@ -93,7 +92,7 @@ describe('solve with priorities and a day end time: edge cases', () => {
     expect(result.totalLateness).toBe(0);
   });
 
-  it('an optional stop that cannot be reached is dropped; a must that cannot be reached throws', () => {
+  it('a stop that cannot be reached is dropped, a must one too (flagged, never silently)', () => {
     const noRoadTo = (target: number) => (from: { lng: number }, to: { lng: number }) =>
       from.lng === target || to.lng === target ? Infinity : Math.abs(from.lng - to.lng);
 
@@ -105,9 +104,11 @@ describe('solve with priorities and a day end time: edge cases', () => {
     expect(dropped.order).toEqual(['a']);
     expect(dropped.dropped).toEqual(['far']);
 
-    expect(() =>
-      solve(input([must('far', 99, 10)], { travelTime: noRoadTo(99) as SolveInput['travelTime'] })),
-    ).toThrow(UnreachableError);
+    const flagged = solve(
+      input([must('far', 99, 10)], { travelTime: noRoadTo(99) as SolveInput['travelTime'] }),
+    );
+    expect(flagged.dropped).toEqual(['far']);
+    expect(flagged.violations).toContainEqual({ stageId: 'far', kind: 'unreachable' });
   });
 
   it('without priorities or an end time it answers exactly as before', () => {

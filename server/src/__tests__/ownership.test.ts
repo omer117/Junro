@@ -55,7 +55,9 @@ const routes: Array<{ method: 'get' | 'post' | 'patch' | 'delete'; path: string;
 
 async function anAnnWorld() {
   const ann = await signInAs(db, app, 'Ann');
-  const { body: trip } = await ann.agent.post('/trips').send({ name: 'Private' });
+  const { body: trip } = await ann.agent
+    .post('/trips')
+    .send({ name: 'Private', startDate: '2027-01-01', endDate: '2027-12-31' });
   const { body: day } = await ann.agent.post(`/trips/${trip.id}/days`).send({
     date: '2027-04-01',
     start: { lat: 1, lng: 1 },

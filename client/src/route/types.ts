@@ -44,6 +44,8 @@ export type Violation =
   | { stageId: string; kind: 'closed'; minutesLate: number }
   | { stageId: string; kind: 'window_too_short' }
   | { stageId: string; kind: 'closed_all_day' }
+  /** No route goes to the place (or leaves it) in the day's travel mode; it is left out. */
+  | { stageId: string; kind: 'unreachable' }
   /** The day ends after the day end time, even with only the stops that must be visited. */
   | { kind: 'past_day_end'; minutesLate: number };
 

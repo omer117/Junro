@@ -59,7 +59,9 @@ async function newPlace(x: number, openingHours?: OpeningHours) {
 async function setup(maps = goodMaps(), overrides: Parameters<typeof createTestApp>[1] = {}) {
   const app = createTestApp(db, { maps, ...overrides });
   const { agent, user } = await signInAs(db, app);
-  const { body: trip } = await agent.post('/trips').send({ name: 'Japan' });
+  const { body: trip } = await agent
+    .post('/trips')
+    .send({ name: 'Japan', startDate: '2027-01-01', endDate: '2027-12-31' });
   const { body: day } = await agent.post(`/trips/${trip.id}/days`).send(dayBody);
 
   const addStage = async (
@@ -85,6 +87,7 @@ const idsAt = async (agent: request.Agent, dayId: string) =>
     id: string;
     place: { name: string };
     position: number | null;
+    dropped: boolean;
   }>;
 
 describe('POST /days/:id/solve', () => {
@@ -368,12 +371,58 @@ describe('POST /days/:id/solve', () => {
       expect((await idsAt(agent, day.id))[0]!.position).toBe(0);
     });
 
-    it('says 422 when no order of the stages can be travelled', async () => {
+    it('sends each stop to Google as its place, so a big place is routed to its entrance', async () => {
+      const { maps, addStage, solve } = await setup();
+      await addStage(10);
+
+      await solve('full').expect(200);
+
+      const { origins } = maps.routeMatrix.mock.calls[0]![0];
+      expect(origins.map((o) => o.placeId)).toContainEqual(expect.stringMatching(/^ChIJ-place-/));
+    });
+
+    it('plans the rest of the day when one stop has no road, and flags that stop', async () => {
+      // x = 50 is a national park with no road to it at all.
+      const noRoadTo50 = (origins: LatLng[], destinations: LatLng[]) =>
+        lineMatrix(origins, destinations).map((row, i) =>
+          row.map((value, j) =>
+            origins[i]!.lng === 50 || destinations[j]!.lng === 50 ? Infinity : value,
+          ),
+        );
+      const maps = fakeMaps({
+        routeMatrix: async ({ origins, destinations }) => noRoadTo50(origins, destinations),
+        computeRoute: async () => 'line',
+      });
+      const { addStage, solve, agent, day } = await setup(maps);
+      const town = await addStage(10);
+      const park = await addStage(50);
+
+      const res = await solve('full').expect(200);
+
+      expect(res.body.order).toEqual([town.id]);
+      expect(res.body.dropped).toEqual([park.id]);
+      expect(res.body.violations).toContainEqual({ stageId: park.id, kind: 'unreachable' });
+      const saved = await idsAt(agent, day.id);
+      expect(saved.find((s) => s.id === park.id)).toMatchObject({ position: null, dropped: true });
+
+      // "Keep my order" with a new stop that has no road: the same, it never fails the day.
+      const lake = await addStage(50);
+      const kept = await solve('minimal').expect(200);
+      expect(kept.body.order).toEqual([town.id]);
+      expect(kept.body.violations).toContainEqual({ stageId: lake.id, kind: 'unreachable' });
+      expect(kept.body.dropped).toContain(lake.id);
+    });
+
+    it('says 422 when not even the end point can be reached', async () => {
       const maps = fakeMaps({
         routeMatrix: async ({ origins, destinations }) =>
           origins.map(() => destinations.map(() => Infinity)),
       });
-      const { addStage, solve } = await setup(maps);
+      const { addStage, solve, agent, day } = await setup(maps);
+      await agent
+        .patch(`/days/${day.id}`)
+        .send({ end: { lat: 10, lng: 90 } })
+        .expect(200);
       await addStage(10);
 
       const res = await solve('full');
@@ -385,7 +434,9 @@ describe('POST /days/:id/solve', () => {
     it('answers 503 when Google is not configured', async () => {
       const app = createTestApp(db);
       const { agent } = await signInAs(db, app);
-      const { body: trip } = await agent.post('/trips').send({ name: 'T' });
+      const { body: trip } = await agent
+        .post('/trips')
+        .send({ name: 'T', startDate: '2027-01-01', endDate: '2027-12-31' });
       const { body: day } = await agent.post(`/trips/${trip.id}/days`).send(dayBody);
 
       const res = await agent.post(`/days/${day.id}/solve`).send({ mode: 'full' });

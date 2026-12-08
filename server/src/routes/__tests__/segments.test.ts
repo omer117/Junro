@@ -32,7 +32,9 @@ async function setup() {
   });
   const app = createTestApp(db, { maps });
   const { agent } = await signInAs(db, app);
-  const { body: trip } = await agent.post('/trips').send({ name: 'Japan' });
+  const { body: trip } = await agent
+    .post('/trips')
+    .send({ name: 'Japan', startDate: '2027-01-01', endDate: '2027-12-31' });
   const makePlace = async (x: number) => {
     counter += 1;
     const [place] = await db

@@ -4,6 +4,8 @@ import { ApiError } from '../api/api';
 import { minutesOf, PlaceField } from '../day/NewDayPage';
 import { PageShell } from '../layout/PageShell';
 import type { Place } from '../places/api';
+import { useTrip } from '../trips/api';
+import { addDays, insideTrip, tripRange, tripRangeText } from '../trips/range';
 import { useCreateStay } from './api';
 import '../day/day.css';
 import './stay.css';
@@ -13,6 +15,8 @@ export function NewStayPage() {
   const { tripId = '' } = useParams();
   const navigate = useNavigate();
   const create = useCreateStay(tripId);
+  const trip = useTrip(tripId);
+  const range = tripRange(trip);
 
   const [name, setName] = useState('');
   const [hotel, setHotel] = useState<Place | null>(null);
@@ -29,6 +33,9 @@ export function NewStayPage() {
     if (!hotel) found.push('Choose your hotel.');
     if (!firstDate) found.push('Choose the first date.');
     if (!(dayCount >= 1 && dayCount <= 10)) found.push('A stay is 1 to 10 days.');
+    else if (firstDate && !insideTrip(trip, firstDate, addDays(firstDate, dayCount - 1))) {
+      found.push(`Choose dates ${tripRangeText(trip)}.`);
+    }
     setProblems(found);
     if (found.length > 0 || !hotel) return;
 
@@ -49,7 +56,7 @@ export function NewStayPage() {
 
   const createProblem =
     create.error instanceof ApiError && create.error.code === 'segment_overlap'
-      ? 'Another stay of this trip already uses some of these dates.'
+      ? 'Another stay or day of this trip already uses some of these dates.'
       : create.isError
         ? 'Could not create the stay. Try again.'
         : null;
@@ -86,6 +93,9 @@ export function NewStayPage() {
           id="stay-first"
           type="date"
           value={firstDate}
+          min={range?.first}
+          // The whole stay must fit: its last day is on or before the trip's last day.
+          max={range ? addDays(range.last, -(Math.max(dayCount, 1) - 1)) : undefined}
           onChange={(e) => setFirstDate(e.target.value)}
         />
 

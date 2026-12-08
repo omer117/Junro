@@ -6,6 +6,7 @@ import { requireAuth } from '../auth/require-auth.js';
 import type { Db } from '../db/client.js';
 import { TRAVEL_MODES, days, places, segments, stages } from '../db/schema.js';
 import { HttpError } from '../errors.js';
+import { anyDayBetween, checkInsideTrip } from '../trip-dates.js';
 import { validateBody } from '../validate.js';
 import { uuidParam } from './helpers.js';
 import { toDay } from './days.js';
@@ -102,20 +103,13 @@ export function segmentsRouter(db: Db): Router {
     const body = req.body as z.infer<typeof segmentBody>;
     const lastDate = addDays(body.firstDate, body.dayCount - 1);
 
-    // Two stays of one trip cannot share a date.
-    const existing = await db
-      .select({
-        first: sql<string>`min(${days.date})::text`,
-        last: sql<string>`max(${days.date})::text`,
-      })
-      .from(days)
-      .where(and(eq(days.tripId, trip.id), sql`${days.segmentId} is not null`))
-      .groupBy(days.segmentId);
-    if (existing.some((s) => body.firstDate <= s.last && lastDate >= s.first)) {
+    // A stay falls inside the trip, and shares no date with another stay or a day of its own.
+    checkInsideTrip(trip, body.firstDate, lastDate, 'firstDate');
+    if (await anyDayBetween(db, trip.id, body.firstDate, lastDate)) {
       throw new HttpError(
         409,
         'segment_overlap',
-        'Another stay of this trip uses some of these dates',
+        'Another stay or day of this trip uses some of these dates',
       );
     }
 

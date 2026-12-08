@@ -6,6 +6,7 @@ import { requireAuth } from '../auth/require-auth.js';
 import type { Db } from '../db/client.js';
 import { airports, trips } from '../db/schema.js';
 import { HttpError } from '../errors.js';
+import { anyDayOutside, checkTripRange } from '../trip-dates.js';
 import { validateBody } from '../validate.js';
 import { notFoundError, uuidParam } from './helpers.js';
 
@@ -18,6 +19,9 @@ const airportCode = z
 
 const createBody = z.object({
   name: z.string().trim().min(1).max(100),
+  /** The trip's first and last date, 'YYYY-MM-DD'. Every day and stay falls between them. */
+  startDate: z.iso.date(),
+  endDate: z.iso.date(),
   originAirport: airportCode.optional(),
   destinationAirport: airportCode.optional(),
 });
@@ -28,6 +32,8 @@ const patchBody = z
     /** null clears the airport. */
     originAirport: airportCode.nullable().optional(),
     destinationAirport: airportCode.nullable().optional(),
+    startDate: z.iso.date().optional(),
+    endDate: z.iso.date().optional(),
   })
   .refine((body) => Object.keys(body).length > 0, 'Nothing to change');
 
@@ -38,6 +44,8 @@ const destination = alias(airports, 'destination');
 const publicTrip = {
   id: trips.id,
   name: trips.name,
+  startDate: trips.startDate,
+  endDate: trips.endDate,
   createdAt: trips.createdAt,
   originCode: trips.originAirport,
   destinationCode: trips.destinationAirport,
@@ -60,6 +68,8 @@ const publicTrip = {
 type Row = {
   id: string;
   name: string;
+  startDate: string | null;
+  endDate: string | null;
   createdAt: Date;
   originCode: string | null;
   destinationCode: string | null;
@@ -72,6 +82,8 @@ function toTrip(row: Row) {
   return {
     id: row.id,
     name: row.name,
+    startDate: row.startDate,
+    endDate: row.endDate,
     createdAt: row.createdAt,
     origin: row.originCode ? row.origin : null,
     destination: row.destinationCode ? row.destination : null,
@@ -129,12 +141,15 @@ export function tripsRouter(db: Db): Router {
 
   router.post('/', validateBody(createBody), async (req, res) => {
     const body = req.body as z.infer<typeof createBody>;
+    checkTripRange(body.startDate, body.endDate);
     await checkAirports(db, body.originAirport, body.destinationAirport);
     const [created] = await db
       .insert(trips)
       .values({
         userId: req.user!.id,
         name: body.name,
+        startDate: body.startDate,
+        endDate: body.endDate,
         originAirport: body.originAirport ?? null,
         destinationAirport: body.destinationAirport ?? null,
       })
@@ -159,10 +174,31 @@ export function tripsRouter(db: Db): Router {
       body.destinationAirport !== undefined ? body.destinationAirport : current.destinationCode;
     await checkAirports(db, nextOrigin, nextDestination);
 
+    // New dates must still hold every day the trip has. (An older trip may have had none.)
+    if (body.startDate !== undefined || body.endDate !== undefined) {
+      const startDate = body.startDate ?? current.startDate;
+      const endDate = body.endDate ?? current.endDate;
+      if (!startDate || !endDate) {
+        throw new HttpError(400, 'validation_error', 'Give the trip both a start and an end date', [
+          { path: startDate ? 'endDate' : 'startDate', message: 'Choose a date' },
+        ]);
+      }
+      checkTripRange(startDate, endDate);
+      if (await anyDayOutside(db, id, startDate, endDate)) {
+        throw new HttpError(
+          409,
+          'days_outside_trip',
+          'Some days of this trip fall outside these dates. Move or delete them first.',
+        );
+      }
+    }
+
     await db
       .update(trips)
       .set({
         ...(body.name !== undefined && { name: body.name }),
+        ...(body.startDate !== undefined && { startDate: body.startDate }),
+        ...(body.endDate !== undefined && { endDate: body.endDate }),
         ...(body.originAirport !== undefined && { originAirport: body.originAirport }),
         ...(body.destinationAirport !== undefined && {
           destinationAirport: body.destinationAirport,

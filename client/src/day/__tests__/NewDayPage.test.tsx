@@ -45,6 +45,17 @@ function setup(createDay: () => Response = () => json(201, { id: 'newday' })) {
         return json(201, id === hotel.googlePlaceId ? hotel : station);
       }
       if (url === '/api/trips/t1/days' && method === 'POST') return createDay();
+      if (url === '/api/trips' && method === 'GET') {
+        return json(200, [
+          {
+            id: 't1',
+            name: 'Japan',
+            startDate: '2027-04-01',
+            endDate: '2027-04-10',
+            createdAt: 'x',
+          },
+        ]);
+      }
       return json(404, { error: { code: 'not_found', message: 'x' } });
     }),
   );
@@ -176,5 +187,42 @@ describe('NewDayPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /change start/i }));
 
     expect(screen.getByLabelText(/where does the day start/i)).toBeInTheDocument();
+  });
+
+  it('offers only the dates of the trip', async () => {
+    setup();
+
+    const date = screen.getByLabelText(/date/i);
+    await vi.waitFor(() => expect(date).toHaveAttribute('min', '2027-04-01'));
+    expect(date).toHaveAttribute('max', '2027-04-10');
+  });
+
+  it('refuses a date outside the trip, in words, before sending', async () => {
+    const requests = setup();
+    await vi.waitFor(() => expect(screen.getByLabelText(/date/i)).toHaveAttribute('min'));
+
+    await userEvent.type(screen.getByLabelText(/date/i), '2027-05-01');
+    await chooseStart();
+    await userEvent.click(screen.getByRole('button', { name: /create day/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Choose a date between Thu, Apr 1 and Sat, Apr 10, the dates of your trip.',
+    );
+    expect(requests.some((r) => r.method === 'POST' && r.url === '/api/trips/t1/days')).toBe(false);
+  });
+
+  it('explains when a stay already has that date', async () => {
+    setup(() =>
+      json(409, {
+        error: { code: 'date_in_stay', message: 'A stay of this trip already has this date' },
+      }),
+    );
+    await userEvent.type(screen.getByLabelText(/date/i), '2027-04-03');
+    await chooseStart();
+    await userEvent.click(screen.getByRole('button', { name: /create day/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /a stay of this trip already has this date/i,
+    );
   });
 });

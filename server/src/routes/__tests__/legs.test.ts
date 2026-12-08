@@ -42,7 +42,9 @@ async function setup(
   });
   const app = createTestApp(db, { maps, ...overrides });
   const { agent } = await signInAs(db, app);
-  const { body: trip } = await agent.post('/trips').send({ name: 'Japan' });
+  const { body: trip } = await agent
+    .post('/trips')
+    .send({ name: 'Japan', startDate: '2027-01-01', endDate: '2027-12-31' });
   const { body: day } = await agent.post(`/trips/${trip.id}/days`).send({
     date: '2027-04-01',
     start: at(0),
@@ -80,7 +82,9 @@ describe('GET /days/:id/legs/:index/alternatives', () => {
     // The leg goes from the start (the hotel) to the one stop; asked for 09:00 Tokyo time.
     const [request] = maps.transitAlternatives.mock.calls[0]!;
     expect(request.origin).toEqual(at(0));
-    expect(request.destination).toEqual(at(60));
+    // The stop goes as its place (Google routes to its entrance), the hotel as a coordinate.
+    expect(request.destination).toMatchObject(at(60));
+    expect(request.destination.placeId).toEqual(expect.any(String));
     expect(request.departureTime).toBe('2027-04-01T00:00:00.000Z');
   });
 

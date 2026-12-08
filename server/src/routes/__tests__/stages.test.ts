@@ -30,7 +30,9 @@ async function newPlace(googlePlaceId = 'p-1', name = 'Senso-ji') {
 
 async function userWithDay(name = 'Ann') {
   const { agent, user } = await signInAs(db, app, name);
-  const { body: trip } = await agent.post('/trips').send({ name: 'Japan' });
+  const { body: trip } = await agent
+    .post('/trips')
+    .send({ name: 'Japan', startDate: '2027-01-01', endDate: '2027-12-31' });
   const { body: day } = await agent.post(`/trips/${trip.id}/days`).send(validDay);
   return { agent, user, day };
 }

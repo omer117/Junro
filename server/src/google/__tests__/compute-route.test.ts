@@ -47,6 +47,21 @@ describe('computeRoute over HTTP', () => {
     expect(body.routingPreference).toBeUndefined();
   });
 
+  it('sends a stop with a Google place id as the place, so the line ends at its entrance', async () => {
+    const fetch = fakeFetch(200, { routes: [{ polyline: { encodedPolyline: '_p~iF~ps|U' } }] });
+    const client = createHttpMapsClient({ apiKey: 'KEY', fetch });
+
+    await client.computeRoute({
+      origin: a,
+      destination: c,
+      intermediates: [{ ...b, placeId: 'ChIJ-park' }],
+      mode: 'driving',
+    });
+
+    const body = JSON.parse(String(fetch.mock.calls[0]![1]?.body));
+    expect(body.intermediates[0]).toEqual({ placeId: 'ChIJ-park' });
+  });
+
   it('uses the traffic-unaware tier for driving', async () => {
     const fetch = fakeFetch(200, { routes: [{ polyline: { encodedPolyline: 'x' } }] });
     const client = createHttpMapsClient({ apiKey: 'K', fetch });

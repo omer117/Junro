@@ -39,7 +39,7 @@ export function RouteSummary({
   /** Stops already visited, in the order they were done. */
   doneStops?: Array<{ id: string; name: string }>;
   onToggleDone?: (stageId: string, done: boolean) => void;
-  /** Stops left out because they did not fit. */
+  /** Stops left out because they did not fit (or no road reaches them). */
   droppedStops?: Array<{ id: string; name: string }>;
   /** Makes a left-out stop a must and calculates the day again. */
   onMakeMust?: (stageId: string) => void;
@@ -53,6 +53,13 @@ export function RouteSummary({
   const startName = route.live ? 'Your location' : (day.startName ?? 'Start');
   const { headline, detail } = describeRoute({ ...day, startTime }, route);
   const pastDayEnd = route.violations.find((v) => v.kind === 'past_day_end');
+  // Left-out stops that no road reaches: making them a must would not help, so say what would.
+  const unreachable = new Set(
+    route.violations.flatMap((v) => (v.kind === 'unreachable' ? [v.stageId] : [])),
+  );
+  const how = { walking: 'on foot', driving: 'by car', transit: 'by public transport or on foot' }[
+    day.travelMode
+  ];
 
   // The leg after each place of the route (start, every stop in order): how you get to the next.
   const names = [
@@ -222,15 +229,22 @@ export function RouteSummary({
             {droppedStops.map((stop) => (
               <li key={stop.id}>
                 <span>{stop.name}</span>
-                {onMakeMust && (
-                  <button
-                    type="button"
-                    className="timeline__toggle"
-                    aria-label={`Make ${stop.name} a must`}
-                    onClick={() => onMakeMust(stop.id)}
-                  >
-                    Make it a must
-                  </button>
+                {unreachable.has(stop.id) ? (
+                  <p className="route-summary__note route-summary__note--warn">
+                    <CircleAlert size={16} aria-hidden="true" />
+                    No route reaches it {how}. Add its entrance or parking as a stop instead.
+                  </p>
+                ) : (
+                  onMakeMust && (
+                    <button
+                      type="button"
+                      className="timeline__toggle"
+                      aria-label={`Make ${stop.name} a must`}
+                      onClick={() => onMakeMust(stop.id)}
+                    >
+                      Make it a must
+                    </button>
+                  )
                 )}
               </li>
             ))}

@@ -1,8 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { ApiError } from '../api/api';
 import { PageShell } from '../layout/PageShell';
 import type { Place } from '../places/api';
 import { PlaceSearch } from '../places/PlaceSearch';
+import { useTrip } from '../trips/api';
+import { insideTrip, tripRange, tripRangeText } from '../trips/range';
 import type { TravelMode } from '../trips/types';
 import { useCreateDay } from './api';
 import './day.css';
@@ -62,6 +65,8 @@ export function NewDayPage() {
   const { tripId = '' } = useParams();
   const navigate = useNavigate();
   const create = useCreateDay(tripId);
+  const trip = useTrip(tripId);
+  const range = tripRange(trip);
 
   const [date, setDate] = useState('');
   const [start, setStart] = useState<Place | null>(null);
@@ -76,6 +81,7 @@ export function NewDayPage() {
     event.preventDefault();
     const found: string[] = [];
     if (!date) found.push('Choose a date.');
+    else if (!insideTrip(trip, date, date)) found.push(`Choose a date ${tripRangeText(trip)}.`);
     if (!start) found.push('Choose where the day starts.');
     if (!sameEnd && !end) found.push('Choose where the day ends.');
     if (endTime !== '' && minutesOf(endTime) <= minutesOf(time)) {
@@ -110,7 +116,14 @@ export function NewDayPage() {
       <h1>Add a day</h1>
       <form onSubmit={submit} noValidate className="new-day__form">
         <label htmlFor="day-date">Date</label>
-        <input id="day-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <input
+          id="day-date"
+          type="date"
+          value={date}
+          min={range?.first}
+          max={range?.last}
+          onChange={(e) => setDate(e.target.value)}
+        />
 
         <PlaceField
           question="Where does the day start?"
@@ -170,7 +183,14 @@ export function NewDayPage() {
             {problem}
           </p>
         ))}
-        {create.isError && <p role="alert">Could not create the day. Try again.</p>}
+        {create.isError && (
+          <p role="alert">
+            {create.error instanceof ApiError &&
+            ['date_in_stay', 'validation_error'].includes(create.error.code)
+              ? create.error.message
+              : 'Could not create the day. Try again.'}
+          </p>
+        )}
 
         <button type="submit" className="button button--accent" disabled={create.isPending}>
           Create day

@@ -26,7 +26,9 @@ async function setup(appOverrides: Record<string, unknown> = {}) {
   const maps = fakeMaps({});
   const app = createTestApp(db, { maps, ...appOverrides });
   const { agent } = await signInAs(db, app);
-  const { body: trip } = await agent.post('/trips').send({ name: 'Japan' });
+  const { body: trip } = await agent
+    .post('/trips')
+    .send({ name: 'Japan', startDate: '2027-01-01', endDate: '2027-12-31' });
   const segment = (await agent.post(`/trips/${trip.id}/segments`).send(stay)).body;
   const dayIds: string[] = (await agent.get(`/segments/${segment.id}`)).body.days.map(
     (d: { id: string }) => d.id,

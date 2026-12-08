@@ -268,6 +268,18 @@
   font-size: var(--text-sm);
 }
 
+/* The two dates of the trip, side by side (they wrap on a narrow phone). */
+.trip-form__dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-3);
+}
+
+.trip-form__dates > div {
+  display: grid;
+  gap: var(--space-2);
+}
+
 .trip-form__actions {
   display: flex;
   flex-wrap: wrap;

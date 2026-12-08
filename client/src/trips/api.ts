@@ -6,6 +6,12 @@ export function useTrips() {
   return useQuery({ queryKey: ['trips'], queryFn: () => api<Trip[]>('/trips'), retry: false });
 }
 
+/** One of my trips (from the list, which is usually cached already). */
+export function useTrip(tripId: string) {
+  const trips = useTrips();
+  return trips.data?.find((trip) => trip.id === tripId);
+}
+
 export function useTripDays(tripId: string | undefined) {
   return useQuery({
     queryKey: ['trips', tripId, 'days'],
@@ -18,6 +24,8 @@ export function useTripDays(tripId: string | undefined) {
 /** What can be sent when creating a trip. */
 export interface TripInput {
   name: string;
+  startDate: string;
+  endDate: string;
   originAirport?: string;
   destinationAirport?: string;
 }
@@ -33,6 +41,8 @@ export function useCreateTrip() {
 /** What can be sent when changing a trip; null removes an airport. */
 export interface TripChange {
   name?: string;
+  startDate?: string;
+  endDate?: string;
   originAirport?: string | null;
   destinationAirport?: string | null;
 }

@@ -63,7 +63,7 @@ export function stopNotes(
       );
     } else if (violation.kind === 'closed_all_day') {
       notes.push('Closed on this day.');
-    } else {
+    } else if (violation.kind === 'window_too_short') {
       notes.push(
         windows && windows.length > 1
           ? 'Each of its opening times today is shorter than your stay.'

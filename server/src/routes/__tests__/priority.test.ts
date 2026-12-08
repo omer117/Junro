@@ -31,7 +31,9 @@ async function setup(dayExtra: Record<string, unknown> = {}) {
   });
   const app = createTestApp(db, { maps });
   const { agent } = await signInAs(db, app);
-  const { body: trip } = await agent.post('/trips').send({ name: 'Japan' });
+  const { body: trip } = await agent
+    .post('/trips')
+    .send({ name: 'Japan', startDate: '2027-01-01', endDate: '2027-12-31' });
   const { body: day } = await agent
     .post(`/trips/${trip.id}/days`)
     .send({ ...dayBody, ...dayExtra });
@@ -105,7 +107,9 @@ describe('the day end time', () => {
 
   it('must be after the start time', async () => {
     const { agent, day } = await setup();
-    const { body: trip } = await agent.post('/trips').send({ name: 'T' });
+    const { body: trip } = await agent
+      .post('/trips')
+      .send({ name: 'T', startDate: '2027-01-01', endDate: '2027-12-31' });
 
     await agent
       .post(`/trips/${trip.id}/days`)

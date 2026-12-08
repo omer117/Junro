@@ -13,7 +13,10 @@ afterAll(() => pool.end());
 describe('trips API', () => {
   it('requires sign-in on every route', async () => {
     await request(app).get('/trips').expect(401);
-    await request(app).post('/trips').send({ name: 'x' }).expect(401);
+    await request(app)
+      .post('/trips')
+      .send({ name: 'x', startDate: '2027-01-01', endDate: '2027-12-31' })
+      .expect(401);
     await request(app).get('/trips/00000000-0000-0000-0000-000000000000').expect(401);
     await request(app).patch('/trips/00000000-0000-0000-0000-000000000000').expect(401);
     await request(app).delete('/trips/00000000-0000-0000-0000-000000000000').expect(401);
@@ -22,7 +25,9 @@ describe('trips API', () => {
   it('creates a trip owned by the signed-in user', async () => {
     const { agent } = await signInAs(db, app);
 
-    const res = await agent.post('/trips').send({ name: 'Japan' });
+    const res = await agent
+      .post('/trips')
+      .send({ name: 'Japan', startDate: '2027-01-01', endDate: '2027-12-31' });
 
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ name: 'Japan' });
@@ -45,9 +50,15 @@ describe('trips API', () => {
   it('lists only my trips, newest first', async () => {
     const ann = await signInAs(db, app, 'Ann');
     const bob = await signInAs(db, app, 'Bob');
-    await ann.agent.post('/trips').send({ name: 'First' });
-    await ann.agent.post('/trips').send({ name: 'Second' });
-    await bob.agent.post('/trips').send({ name: 'Bobs' });
+    await ann.agent
+      .post('/trips')
+      .send({ name: 'First', startDate: '2027-01-01', endDate: '2027-12-31' });
+    await ann.agent
+      .post('/trips')
+      .send({ name: 'Second', startDate: '2027-01-01', endDate: '2027-12-31' });
+    await bob.agent
+      .post('/trips')
+      .send({ name: 'Bobs', startDate: '2027-01-01', endDate: '2027-12-31' });
 
     const res = await ann.agent.get('/trips');
 
@@ -57,7 +68,9 @@ describe('trips API', () => {
 
   it('gets, renames and deletes my trip', async () => {
     const { agent } = await signInAs(db, app);
-    const { body: trip } = await agent.post('/trips').send({ name: 'Japan' });
+    const { body: trip } = await agent
+      .post('/trips')
+      .send({ name: 'Japan', startDate: '2027-01-01', endDate: '2027-12-31' });
 
     expect((await agent.get(`/trips/${trip.id}`)).body.name).toBe('Japan');
 
@@ -72,7 +85,9 @@ describe('trips API', () => {
   it("answers 404 (not 403) for someone else's trip, and changes nothing", async () => {
     const ann = await signInAs(db, app, 'Ann');
     const bob = await signInAs(db, app, 'Bob');
-    const { body: trip } = await ann.agent.post('/trips').send({ name: 'Private' });
+    const { body: trip } = await ann.agent
+      .post('/trips')
+      .send({ name: 'Private', startDate: '2027-01-01', endDate: '2027-12-31' });
 
     await bob.agent.get(`/trips/${trip.id}`).expect(404);
     await bob.agent.patch(`/trips/${trip.id}`).send({ name: 'Hacked' }).expect(404);

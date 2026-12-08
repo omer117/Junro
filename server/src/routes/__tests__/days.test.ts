@@ -20,7 +20,9 @@ const validDay = {
 
 async function userWithTrip(name = 'Ann') {
   const { agent, user } = await signInAs(db, app, name);
-  const { body: trip } = await agent.post('/trips').send({ name: 'Japan' });
+  const { body: trip } = await agent
+    .post('/trips')
+    .send({ name: 'Japan', startDate: '2027-01-01', endDate: '2027-12-31' });
   return { agent, user, trip };
 }
 
