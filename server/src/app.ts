@@ -35,6 +35,8 @@ export interface AppDeps {
   /** Tests: stand-ins for a provider's strategy. */
   authTestHooks?: Pick<PassportOptions, 'strategies'>;
   clientUrl?: string;
+  /** What is running (the commit), shown on /health so a deploy can be checked from outside. */
+  version?: string;
   /** Google (Places and Routes). Missing = no API key, and Google features answer 503. */
   maps?: MapsClient;
   quotaCaps?: QuotaCaps;
@@ -112,7 +114,7 @@ export function createApp(deps: AppDeps): Express {
   app.get('/health', (_req, res) => {
     // Redis down is not a reason to fail the health check: the app works without it.
     const redis = !deps.redis ? 'off' : deps.redis.isReady ? 'up' : 'down';
-    res.json({ status: 'ok', redis });
+    res.json({ status: 'ok', redis, ...(deps.version ? { version: deps.version } : {}) });
   });
 
   app.use(
