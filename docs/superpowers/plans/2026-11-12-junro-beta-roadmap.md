@@ -122,7 +122,9 @@ two minutes.
 Done since the beta list was written: public transit, walking the short legs (m7), automatic
 stage dropping by priority (m8), several opening windows per stage per day (m9), splitting a
 multi-day stay across days (m10), a shared Redis cache and rate limiter (m11), more sign-in
-providers (m12), modern map markers (m13), per-country palettes (m14).
+providers (m12), modern map markers (m13), per-country palettes (m14), places with no road and trip dates (m15). Microsoft sign-in was
+removed again (m16, it was never enabled in production), and `/health` shows the running commit
+(m17).
 
 Still not now: arrival auto-detection, cloud-based map styling with a Map ID (beta and after
 use a JSON style and SVG markers).
