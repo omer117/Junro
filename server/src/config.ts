@@ -29,8 +29,6 @@ export interface Config {
   secureCookies: boolean;
   google: GoogleConfig | undefined;
   github: OAuthConfig | undefined;
-  /** Personal Microsoft accounts only. */
-  microsoft: OAuthConfig | undefined;
   /** Server-side key for Places and Routes. Never sent to the browser. */
   googleApiKey: string | undefined;
   quotaCaps: QuotaCaps;
@@ -87,6 +85,5 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     },
     google: oauth('GOOGLE'),
     github: oauth('GITHUB'),
-    microsoft: oauth('MICROSOFT'),
   };
 }

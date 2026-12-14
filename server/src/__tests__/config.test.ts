@@ -51,7 +51,8 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, GOOGLE_CLIENT_ID: 'id' })).toThrow(/GOOGLE/);
   });
 
-  it.each(['GITHUB', 'MICROSOFT'])('turns on %s sign-in when all three values are set', (name) => {
+  it('turns on GitHub sign-in when all three values are set', () => {
+    const name = 'GITHUB';
     const config = loadConfig({
       ...base,
       [`${name}_CLIENT_ID`]: 'id',
@@ -59,14 +60,15 @@ describe('loadConfig', () => {
       [`${name}_CALLBACK_URL`]: `http://localhost:3000/auth/${name.toLowerCase()}/callback`,
     });
 
-    expect(config[name.toLowerCase() as 'github' | 'microsoft']).toEqual({
+    expect(config.github).toEqual({
       clientId: 'id',
       clientSecret: 'secret',
       callbackUrl: `http://localhost:3000/auth/${name.toLowerCase()}/callback`,
     });
   });
 
-  it.each(['GITHUB', 'MICROSOFT'])('fails when only some of the %s values are set', (name) => {
+  it('fails when only some of the GitHub values are set', () => {
+    const name = 'GITHUB';
     expect(() => loadConfig({ ...base, [`${name}_CLIENT_ID`]: 'id' })).toThrow(new RegExp(name));
   });
 
@@ -74,7 +76,17 @@ describe('loadConfig', () => {
     const config = loadConfig(base);
 
     expect(config.github).toBeUndefined();
-    expect(config.microsoft).toBeUndefined();
+  });
+
+  it('ignores Microsoft settings (that sign-in was removed)', () => {
+    const config = loadConfig({
+      ...base,
+      MICROSOFT_CLIENT_ID: 'id',
+      MICROSOFT_CLIENT_SECRET: 'secret',
+      MICROSOFT_CALLBACK_URL: 'http://localhost:3000/auth/microsoft/callback',
+    });
+
+    expect(config).not.toHaveProperty('microsoft');
   });
 
   it('uses secure cookies in production', () => {

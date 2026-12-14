@@ -1,6 +1,4 @@
 import { eq } from 'drizzle-orm';
-import * as oidc from 'openid-client';
-import { Strategy as MicrosoftStrategy } from 'openid-client/passport';
 import { Passport, type Strategy } from 'passport';
 import { Strategy as GitHubStrategy } from 'passport-github2';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
@@ -9,12 +7,7 @@ import type { OAuthConfig } from '../config.js';
 import type { Db } from '../db/client.js';
 import { users } from '../db/schema.js';
 import type { ProviderIdentity } from './identities.js';
-import {
-  githubIdentity,
-  googleIdentity,
-  microsoftIdentity,
-  type ProviderName,
-} from './providers.js';
+import { githubIdentity, googleIdentity, type ProviderName } from './providers.js';
 
 /**
  * `store: true` makes passport-oauth2 keep a random `state` in the session and check it on the way
@@ -28,9 +21,6 @@ export type PassportInstance = InstanceType<typeof Passport>;
 export interface PassportOptions {
   google?: OAuthConfig | undefined;
   github?: OAuthConfig | undefined;
-  microsoft?: OAuthConfig | undefined;
-  /** Tests: a ready-made Microsoft configuration, so nothing is fetched from Microsoft. */
-  microsoftConfiguration?: oidc.Configuration | undefined;
   /** Tests: stand-ins for a provider's strategy (the real ones talk to the provider). */
   strategies?: Partial<Record<ProviderName, Strategy>> | undefined;
 }
@@ -51,9 +41,7 @@ const finish = (done: Done, work: Promise<ProviderIdentity>) =>
  * `ProviderIdentity`. The routes decide what to do with it (sign in, or link to the signed-in
  * user), which keeps all the account rules in one place (identities.ts).
  *
- * Google and GitHub are plain OAuth 2.0 (with `state` against forged callbacks). Microsoft is
- * OpenID Connect through openid-client: it uses PKCE (the code verifier lives in the session, so a
- * forged callback fails) and validates the ID token (signature, issuer, audience). Its configuration is discovered over the network on first use, so it is prepared lazily.
+ * Google and GitHub are plain OAuth 2.0, with `state` against forged callbacks.
  */
 export function createPassport(db: Db, options: PassportOptions) {
   const passport = new Passport();
@@ -70,7 +58,7 @@ export function createPassport(db: Db, options: PassportOptions) {
     }
   });
 
-  const { google, github, microsoft, strategies } = options;
+  const { google, github, strategies } = options;
 
   if (strategies?.google) passport.use('google', strategies.google);
   else if (google) {
@@ -114,48 +102,5 @@ export function createPassport(db: Db, options: PassportOptions) {
     );
   }
 
-  let microsoftReady: Promise<void> | undefined;
-  const prepareMicrosoft = (): Promise<void> => {
-    if (strategies?.microsoft) {
-      passport.use('microsoft', strategies.microsoft);
-      return Promise.resolve();
-    }
-    if (!microsoft) return Promise.resolve();
-    microsoftReady ??= (async () => {
-      // Personal Microsoft accounts only: the `consumers` tenant.
-      const config =
-        options.microsoftConfiguration ??
-        (await oidc.discovery(
-          new URL('https://login.microsoftonline.com/consumers/v2.0'),
-          microsoft.clientId,
-          microsoft.clientSecret,
-        ));
-      passport.use(
-        'microsoft',
-        new MicrosoftStrategy(
-          {
-            config,
-            scope: 'openid profile email',
-            callbackURL: microsoft.callbackUrl,
-            name: 'microsoft',
-          },
-          (tokens, verified) =>
-            void finish(
-              verified as Done,
-              Promise.resolve().then(() => microsoftIdentity(tokens.claims()!)),
-            ),
-        ),
-      );
-    })().catch((error: unknown) => {
-      microsoftReady = undefined; // try again next time (Microsoft may have been unreachable)
-      throw error;
-    });
-    return microsoftReady;
-  };
-
-  /** Call before using a provider: Microsoft needs its configuration fetched first. */
-  const prepare = (provider: ProviderName): Promise<void> =>
-    provider === 'microsoft' ? prepareMicrosoft() : Promise.resolve();
-
-  return { passport, prepare };
+  return { passport };
 }

@@ -1,4 +1,3 @@
-import * as oidc from 'openid-client';
 import type { Strategy } from 'passport';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
@@ -75,20 +74,25 @@ describe('GET /auth/providers', () => {
 });
 
 describe('a provider that is not configured', () => {
-  it.each(['google', 'github', 'microsoft'])(
-    'answers 503 for /auth/%s and its callback',
-    async (name) => {
-      const app = createTestApp(db);
+  it.each(['google', 'github'])('answers 503 for /auth/%s and its callback', async (name) => {
+    const app = createTestApp(db);
 
-      expect((await request(app).get(`/auth/${name}`)).status).toBe(503);
-      const callback = await request(app).get(`/auth/${name}/callback`);
-      expect(callback.status).toBe(503);
-      expect(callback.body.error.code).toBe('auth_not_configured');
-    },
-  );
+    expect((await request(app).get(`/auth/${name}`)).status).toBe(503);
+    const callback = await request(app).get(`/auth/${name}/callback`);
+    expect(callback.status).toBe(503);
+    expect(callback.body.error.code).toBe('auth_not_configured');
+  });
 
   it('answers 404 for a provider that does not exist', async () => {
     expect((await request(createTestApp(db)).get('/auth/facebook')).status).toBe(404);
+  });
+
+  it('answers 404 for Microsoft (it was removed), even when its settings are present', async () => {
+    const app = createTestApp(db);
+
+    expect((await request(app).get('/auth/microsoft')).status).toBe(404);
+    expect((await request(app).get('/auth/microsoft/callback')).status).toBe(404);
+    expect((await request(app).get('/auth/providers')).body.providers).not.toContain('microsoft');
   });
 });
 
@@ -110,34 +114,6 @@ describe('sending the person to the provider', () => {
     const res = await request(createTestApp(db, { google: oauth('google') })).get('/auth/google');
 
     expect(new URL(res.headers.location!).searchParams.get('state')).toBeTruthy();
-  });
-
-  it('Microsoft: the personal-account (consumers) endpoint with PKCE', async () => {
-    const configuration = new oidc.Configuration(
-      {
-        issuer: 'https://login.microsoftonline.com/consumers/v2.0',
-        authorization_endpoint: 'https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize',
-        token_endpoint: 'https://login.microsoftonline.com/consumers/oauth2/v2.0/token',
-        code_challenge_methods_supported: ['S256'],
-      },
-      'microsoft-id',
-      'microsoft-secret',
-    );
-    const app = createTestApp(db, {
-      microsoft: oauth('microsoft'),
-      authTestHooks: { microsoftConfiguration: configuration },
-    });
-
-    const res = await request(app).get('/auth/microsoft');
-
-    expect(res.status).toBe(302);
-    const location = new URL(res.headers.location!);
-    expect(location.host).toBe('login.microsoftonline.com');
-    expect(location.pathname).toContain('/consumers/');
-    expect(location.searchParams.get('client_id')).toBe('microsoft-id');
-    expect(location.searchParams.get('scope')).toBe('openid profile email');
-    expect(location.searchParams.get('code_challenge')).toBeTruthy();
-    expect(location.searchParams.get('code_challenge_method')).toBe('S256');
   });
 });
 

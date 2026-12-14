@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SignInRefused } from '../identities.js';
-import {
-  githubIdentity,
-  googleIdentity,
-  MICROSOFT_CONSUMERS_TENANT,
-  microsoftIdentity,
-} from '../providers.js';
+import { githubIdentity, googleIdentity } from '../providers.js';
 
 const emailsResponse = (emails: unknown, ok = true) =>
   (async () => ({ ok, json: async () => emails })) as unknown as typeof fetch;
@@ -67,45 +62,6 @@ describe('githubIdentity', () => {
     const identity = await githubIdentity({ id: '1', username: 'anndev' }, 't', fetchImpl);
 
     expect(identity.name).toBe('anndev');
-  });
-});
-
-describe('microsoftIdentity', () => {
-  const personal = {
-    sub: 'abc',
-    email: 'ann@outlook.com',
-    name: 'Ann',
-    tid: MICROSOFT_CONSUMERS_TENANT,
-  };
-
-  it('maps the claims of a personal account to an identity with a verified email', () => {
-    expect(microsoftIdentity(personal)).toEqual({
-      provider: 'microsoft',
-      providerId: 'abc',
-      email: 'ann@outlook.com',
-      emailVerified: true,
-      name: 'Ann',
-    });
-  });
-
-  it('refuses a work or school account (its email claim proves nothing)', () => {
-    expect(() =>
-      microsoftIdentity({ ...personal, tid: 'f8cdef31-a31e-4b4a-93e4-5f571e91255a' }),
-    ).toThrow(SignInRefused);
-  });
-
-  it('refuses when there is no email', () => {
-    expect(() => microsoftIdentity({ ...personal, email: undefined })).toThrow(SignInRefused);
-  });
-
-  it('falls back to the user name when there is no display name', () => {
-    const identity = microsoftIdentity({
-      ...personal,
-      name: undefined,
-      preferred_username: 'ann@outlook.com',
-    });
-
-    expect(identity.name).toBe('ann@outlook.com');
   });
 });
 

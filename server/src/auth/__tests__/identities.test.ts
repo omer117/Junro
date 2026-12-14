@@ -117,8 +117,8 @@ describe('signInWithIdentity', () => {
       .returning();
     await db.insert(userIdentities).values({
       userId: b!.id,
-      provider: 'microsoft',
-      providerId: 'ms-1',
+      provider: 'github',
+      providerId: 'gh-legacy',
       email: 'ann@example.com',
       emailVerified: true,
     });

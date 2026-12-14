@@ -42,7 +42,7 @@ const github = (over: Partial<ProviderIdentity> = {}) =>
 const app = () =>
   createTestApp(db, {
     clientUrl: CLIENT,
-    authTestHooks: { strategies: { google: stub(), github: stub(), microsoft: stub() } },
+    authTestHooks: { strategies: { google: stub(), github: stub() } },
   });
 
 async function signedInAnn() {

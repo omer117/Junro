@@ -18,7 +18,6 @@ const app = createApp({
   secureCookies: config.secureCookies,
   ...(config.google ? { google: config.google } : {}),
   ...(config.github ? { github: config.github } : {}),
-  ...(config.microsoft ? { microsoft: config.microsoft } : {}),
   clientUrl: config.clientUrl,
   quotaCaps: config.quotaCaps,
   ...(config.redisUrl ? { redis: createRedis(config.redisUrl) } : {}),

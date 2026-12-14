@@ -35,7 +35,7 @@ function setup(
         return json(200, options.identities ?? [identity('i1', 'google', 'ann@example.com')]);
       }
       if (url === '/api/auth/providers') {
-        return json(200, { providers: options.providers ?? ['google', 'github', 'microsoft'] });
+        return json(200, { providers: options.providers ?? ['google', 'github'] });
       }
       if (url.startsWith('/api/auth/identities/') && method === 'DELETE') {
         return (options.remove ?? (() => new Response(null, { status: 204 })))();
@@ -77,10 +77,6 @@ describe('Sign-in methods (Settings)', () => {
     expect(await screen.findByRole('link', { name: 'Connect GitHub' })).toHaveAttribute(
       'href',
       '/api/auth/github?link=1',
-    );
-    expect(screen.getByRole('link', { name: 'Connect Microsoft' })).toHaveAttribute(
-      'href',
-      '/api/auth/microsoft?link=1',
     );
     expect(screen.queryByRole('link', { name: 'Connect Google' })).not.toBeInTheDocument();
   });
