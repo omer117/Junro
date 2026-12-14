@@ -24,26 +24,18 @@ declare module 'express-session' {
 export interface AuthRoutesOptions {
   db: Db;
   passport: PassportInstance;
-  /** Makes a provider ready (Microsoft fetches its configuration on first use). */
-  prepare: (provider: ProviderName) => Promise<void>;
   /** The providers that are configured. The others answer 503. */
   enabled: ReadonlySet<ProviderName>;
   /** Where to send the browser after sign-in. */
   clientUrl: string;
 }
 
-/** What each provider is asked for on the way out (GitHub and Microsoft set theirs in the strategy). */
+/** What each provider is asked for on the way out (GitHub sets its own in the strategy). */
 const AUTHORIZE_OPTIONS: Partial<Record<ProviderName, { scope: string[] }>> = {
   google: { scope: ['profile', 'email'] },
 };
 
-export function authRoutes({
-  db,
-  passport,
-  prepare,
-  enabled,
-  clientUrl,
-}: AuthRoutesOptions): Router {
+export function authRoutes({ db, passport, enabled, clientUrl }: AuthRoutesOptions): Router {
   const router = Router();
   const home = clientUrl.replace(/\/$/, '');
   const failure = (reason?: string, linking = false) =>
@@ -101,7 +93,6 @@ export function authRoutes({
         if (!req.user) throw new HttpError(401, 'unauthenticated', 'Sign in required');
         req.session.linkUserId = req.user.id;
       }
-      await prepare(provider);
       passport.authenticate(provider, AUTHORIZE_OPTIONS[provider] ?? {})(req, res, next);
     } catch (error) {
       next(error);
@@ -118,7 +109,6 @@ export function authRoutes({
         res.redirect(failure('cancelled', linking));
         return;
       }
-      await prepare(provider);
       passport.authenticate(
         provider,
         { session: false },

@@ -5,7 +5,7 @@ import type { User } from './types.js';
 
 /** What a provider tells us about the person who just signed in. */
 export interface ProviderIdentity {
-  /** 'google' | 'github' | 'microsoft' */
+  /** 'google' | 'github' */
   provider: string;
   /** The account's id at that provider. */
   providerId: string;

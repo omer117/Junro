@@ -32,10 +32,8 @@ export interface AppDeps {
   secureCookies?: boolean;
   google?: OAuthConfig;
   github?: OAuthConfig;
-  /** Personal Microsoft accounts only. */
-  microsoft?: OAuthConfig;
-  /** Tests: stand-ins for a provider's strategy, and a ready Microsoft configuration. */
-  authTestHooks?: Pick<PassportOptions, 'strategies' | 'microsoftConfiguration'>;
+  /** Tests: stand-ins for a provider's strategy. */
+  authTestHooks?: Pick<PassportOptions, 'strategies'>;
   clientUrl?: string;
   /** Google (Places and Routes). Missing = no API key, and Google features answer 503. */
   maps?: MapsClient;
@@ -98,16 +96,14 @@ export function createApp(deps: AppDeps): Express {
   const guard = createUsageGuard({ db: deps.db, caps: deps.quotaCaps ?? DEFAULT_QUOTA_CAPS });
   const maps = deps.maps ? withUsageGuard(deps.maps, guard) : undefined;
 
-  const { passport, prepare } = createPassport(deps.db, {
+  const { passport } = createPassport(deps.db, {
     google: deps.google,
     github: deps.github,
-    microsoft: deps.microsoft,
     ...deps.authTestHooks,
   });
   const enabled = new Set<ProviderName>();
   if (deps.google || deps.authTestHooks?.strategies?.google) enabled.add('google');
   if (deps.github || deps.authTestHooks?.strategies?.github) enabled.add('github');
-  if (deps.microsoft || deps.authTestHooks?.strategies?.microsoft) enabled.add('microsoft');
   app.use(passport.initialize());
   app.use(passport.session());
 
@@ -124,7 +120,6 @@ export function createApp(deps: AppDeps): Express {
     authRoutes({
       db: deps.db,
       passport,
-      prepare,
       enabled,
       clientUrl: deps.clientUrl ?? '/',
     }),

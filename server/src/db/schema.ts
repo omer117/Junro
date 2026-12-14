@@ -86,7 +86,7 @@ export const userIdentities = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    /** 'google' | 'github' | 'microsoft' */
+    /** 'google' | 'github' */
     provider: text('provider').notNull(),
     /** The account's id at that provider. */
     providerId: text('provider_id').notNull(),

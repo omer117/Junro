@@ -60,7 +60,7 @@ describe('Landing', () => {
   });
 
   it('offers one button for each provider the server has set up, in the same order', async () => {
-    renderLanding({ providers: ['google', 'github', 'microsoft'] });
+    renderLanding({ providers: ['google', 'github'] });
 
     await userEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
 
@@ -69,12 +69,10 @@ describe('Landing', () => {
     expect(links.map((l) => l.textContent)).toEqual([
       'Continue with Google',
       'Continue with GitHub',
-      'Continue with Microsoft',
     ]);
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
       '/api/auth/google',
       '/api/auth/github',
-      '/api/auth/microsoft',
     ]);
   });
 
