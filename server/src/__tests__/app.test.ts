@@ -34,6 +34,12 @@ describe('app', () => {
     expect(down.body).toEqual({ status: 'ok', redis: 'down' });
   });
 
+  it('GET /health says which version is running, when the server knows it', async () => {
+    const res = await request(createTestApp(db, { version: 'abc1234' })).get('/health');
+
+    expect(res.body).toEqual({ status: 'ok', redis: 'off', version: 'abc1234' });
+  });
+
   it('unknown routes get a JSON 404', async () => {
     const res = await request(createTestApp(db)).get('/nope');
 
