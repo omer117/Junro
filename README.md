@@ -11,7 +11,7 @@ tells you which way to walk next.
 
 ## Live demo
 
-**https://junro.vercel.app** (sign in with Google).
+**https://junro.vercel.app** (sign in with Google or GitHub).
 
 ## What it does
 
@@ -36,7 +36,7 @@ tells you which way to walk next.
   keeping them would make the day run late — never silently, and never a stop marked "must".
 - **Several opening windows a day.** A place that closes for a midday break (or opens again in
   the evening) is handled with its real opening windows, not one block.
-- **More ways to sign in.** Google, or GitHub where the server has it set up, with sign-in methods
+- **More ways to sign in.** Google or GitHub (Microsoft was removed in M16), with sign-in methods
   linked to the same account from Settings.
 - **The trip's colours.** Each trip takes its accent from its destination country, on the trips
   home, the day screen and the route line; warnings always stay the same colour.
@@ -90,7 +90,9 @@ Beta, deployed, and past the original beta scope. Done: repository setup (M0), t
 the server core (M2), the Google integration (M3), the client (M4), a day in progress (M5), the
 deployment (M6), public transit (M7), dropping stops that don't fit (M8), several opening windows
 a day (M9), splitting a multi-day stay (M10), a shared Redis cache and rate limiter (M11), more
-sign-in providers (M12), map markers with state (M13) and colours by destination country (M14).
+sign-in providers (M12), map markers with state (M13), colours by destination country (M14),
+places with no road and trip dates (M15), Microsoft sign-in removed (M16), and the running
+commit on `/health` (M17). Released as v1.2.0.
 Still not built: arrival auto-detection, and a cloud-based map style with a Map ID (the map is a
 static JSON style with SVG markers for now).
 
