@@ -333,9 +333,14 @@ password>`, `maxmemory 64mb`, `maxmemory-policy allkeys-lru`, `save ""` and `app
   ```bash
   cd ~/Junro && git pull && npm ci
   set -a && . /etc/junro.env && set +a
-  npm run db:migrate -w @junro/server
+  (cd server && npx tsx src/db/migrate-cli.ts)   # not `npm run db:migrate`: that reads ../.env
   sudo systemctl restart junro
+  curl -s localhost:3000/health                  # "version" is the commit that is running
   ```
+
+  The migration runs before the restart; if it fails, stop and do not restart (new code against
+  an old schema fails in confusing ways). Do not pipe the migration into `tail`: the pipe hides
+  its exit code.
 
 - Behind a proxy the server trusts one hop (`trust proxy`), so it can tell the browser used HTTPS
   and send the `Secure` cookie.
