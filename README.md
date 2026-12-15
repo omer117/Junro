@@ -13,6 +13,12 @@ tells you which way to walk next.
 
 **https://junro.vercel.app** (sign in with Google or GitHub).
 
+![Adding a stop to a day in Kyoto and letting Junro re-plan the route](docs/media/junro-demo.gif)
+
+A walking day in Kyoto: add a stop, mark it "If time", and Junro finds the order, the times and the route back to the station.
+
+![The planned day: a timeline with times and opening hours, and the route on the map](docs/media/day-route.jpg)
+
 ## What it does
 
 - **Trips and days.** A trip has an origin and a destination airport; each day has a start, an

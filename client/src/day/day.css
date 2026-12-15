@@ -223,13 +223,15 @@
 
 .stop-list li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   min-height: 3.25rem;
 }
 
+/* The name takes the whole row when the chips and select leave it too little room, so it never squeezes to one letter per line. */
 .stop-list__name {
-  flex: 1;
+  flex: 1 1 10rem;
   min-width: 0;
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -737,7 +739,7 @@
 
 /* When a stop is open today, under its name in the timeline. */
 .timeline__open {
-  flex-basis: 100%;
+  grid-column: 2 / -1;
   margin: 0;
   color: var(--ink-muted);
   font-size: var(--text-sm);
