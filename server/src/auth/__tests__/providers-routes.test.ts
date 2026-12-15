@@ -191,6 +191,18 @@ describe('coming back from a provider', () => {
     log.mockRestore();
   });
 
+  it('logs why when the provider gave no identity and no error (for example a state mismatch)', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await request(appWithStubs()).get('/auth/github/callback');
+
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining('github'),
+      expect.objectContaining({ hasSessionCookie: false }),
+    );
+    log.mockRestore();
+  });
+
   it('fails without a reason when the provider gave nothing usable', async () => {
     const res = await request(appWithStubs()).get('/auth/github/callback');
 
