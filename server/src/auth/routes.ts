@@ -113,7 +113,7 @@ export function authRoutes({ db, passport, enabled, clientUrl }: AuthRoutesOptio
         provider,
         { session: false },
         (error: unknown, identity?: ProviderIdentity | false) =>
-          void completeSignIn(req, res, next, error, identity || undefined),
+          void completeSignIn(req, res, next, provider, error, identity || undefined),
       )(req, res, next);
     } catch (error) {
       next(error);
@@ -125,6 +125,7 @@ export function authRoutes({ db, passport, enabled, clientUrl }: AuthRoutesOptio
     req: Request,
     res: Response,
     next: (error?: unknown) => void,
+    provider: ProviderName,
     error: unknown,
     identity: ProviderIdentity | undefined,
   ): Promise<void> {
@@ -139,6 +140,8 @@ export function authRoutes({ db, passport, enabled, clientUrl }: AuthRoutesOptio
         return;
       }
       if (error || !identity) {
+        // The person only sees "did not work", so the real cause goes to the server log.
+        if (error) console.error(`[auth] ${provider} sign-in failed`, error);
         res.redirect(failure(undefined, linking));
         return;
       }

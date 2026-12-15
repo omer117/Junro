@@ -1,6 +1,6 @@
 import type { Strategy } from 'passport';
 import request from 'supertest';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDb } from '../../db/client.js';
 import { userIdentities, users } from '../../db/schema.js';
 import { resetDb, testDatabaseUrl } from '../../db/test-db.js';
@@ -31,6 +31,7 @@ class StubStrategy {
 
   authenticate(req: { query: Record<string, string> }) {
     if (req.query.refuse) return this.error(new SignInRefused(req.query.refuse as never));
+    if (req.query.crash) return this.error(new Error(req.query.crash));
     if (!req.query.identity) return this.fail();
     return this.success(JSON.parse(req.query.identity) as ProviderIdentity);
   }
@@ -173,6 +174,21 @@ describe('coming back from a provider', () => {
       .query({ error: 'access_denied' });
 
     expect(res.headers.location).toBe(`${CLIENT}/?signin=failed&reason=cancelled`);
+  });
+
+  it('logs the real error when sign-in breaks, and still sends the person back with a failure', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const res = await request(appWithStubs())
+      .get('/auth/google/callback')
+      .query({ crash: 'token exchange failed' });
+
+    expect(res.headers.location).toBe(`${CLIENT}/?signin=failed`);
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining('google'),
+      expect.objectContaining({ message: 'token exchange failed' }),
+    );
+    log.mockRestore();
   });
 
   it('fails without a reason when the provider gave nothing usable', async () => {
