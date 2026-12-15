@@ -112,8 +112,8 @@ export function authRoutes({ db, passport, enabled, clientUrl }: AuthRoutesOptio
       passport.authenticate(
         provider,
         { session: false },
-        (error: unknown, identity?: ProviderIdentity | false) =>
-          void completeSignIn(req, res, next, error, identity || undefined),
+        (error: unknown, identity?: ProviderIdentity | false, info?: unknown) =>
+          void completeSignIn(req, res, next, provider, error, identity || undefined, info),
       )(req, res, next);
     } catch (error) {
       next(error);
@@ -125,8 +125,10 @@ export function authRoutes({ db, passport, enabled, clientUrl }: AuthRoutesOptio
     req: Request,
     res: Response,
     next: (error?: unknown) => void,
+    provider: ProviderName,
     error: unknown,
     identity: ProviderIdentity | undefined,
+    info?: unknown,
   ): Promise<void> {
     // A link request is good for one callback, and only for the person who made it.
     const linkUserId = req.session.linkUserId;
@@ -139,6 +141,15 @@ export function authRoutes({ db, passport, enabled, clientUrl }: AuthRoutesOptio
         return;
       }
       if (error || !identity) {
+        // The person only sees "did not work", so the real cause goes to the server log.
+        if (error) console.error(`[auth] ${provider} sign-in failed`, error);
+        else {
+          // No error and no identity: passport refused (e.g. the state did not match the session).
+          console.error(`[auth] ${provider} callback gave no identity`, {
+            info,
+            hasSessionCookie: /(^|;\s*)junro\.sid=/.test(req.headers.cookie ?? ''),
+          });
+        }
         res.redirect(failure(undefined, linking));
         return;
       }
