@@ -14,9 +14,11 @@ set -euo pipefail
 TARGET="${1:?usage: deploy.sh <commit>}"
 APP_DIR="${JUNRO_DIR:-/home/ubuntu/Junro}"
 ENV_FILE="${JUNRO_ENV_FILE:-/etc/junro.env}"
-HEALTH_TRIES=30 # one second apart
+HEALTH_TRIES=60 # one second apart
 
 cd "$APP_DIR"
+# /etc/junro.env sets NODE_ENV=production, which makes a plain `npm ci` skip devDependencies, and
+# the server starts with tsx (a devDependency). So every `npm ci` here passes --include=dev.
 set -a
 # shellcheck source=/dev/null
 . "$ENV_FILE"
@@ -50,10 +52,10 @@ git checkout --quiet --detach "$TARGET"
 back_to_previous() {
   log "going back to $(git rev-parse --short "$PREVIOUS")"
   git checkout --quiet --detach "$PREVIOUS"
-  npm ci
+  npm ci --include=dev
 }
 
-if ! npm ci; then
+if ! npm ci --include=dev; then
   log "npm ci failed"
   back_to_previous
   exit 1
