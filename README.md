@@ -336,19 +336,33 @@ password>`, `maxmemory 64mb`, `maxmemory-policy allkeys-lru`, `save ""` and `app
 - **Sign-in:** in Google Cloud add `https://<your-domain>/api/auth/google/callback` as an
   authorised redirect URI and the domain as a JavaScript origin, and put the same callback URL
   in `GOOGLE_CALLBACK_URL`.
-- **Updating the server:**
+- **Updating the server (automatic):** when CI passes on `main`, the Deploy workflow
+  (`.github/workflows/deploy.yml`) connects to the VM over SSH and runs `deploy/deploy.sh` with
+  that commit. The script checks out the commit, runs `npm ci` and the migration, restarts Junro
+  and waits for `/health` to report the new `version` (the short commit). The migration runs
+  before the restart; if it fails, the script goes back to the previous commit without a restart
+  (new code against an old schema fails in confusing ways). If `/health` does not come up, it goes
+  back to the previous commit and restarts. Either way the workflow run fails, so it shows in
+  Actions.
 
-  ```bash
-  cd ~/Junro && git pull && npm ci
-  set -a && . /etc/junro.env && set +a
-  (cd server && npx tsx src/db/migrate-cli.ts)   # not `npm run db:migrate`: that reads ../.env
-  sudo systemctl restart junro
-  curl -s localhost:3000/health                  # "version" is the commit that is running
-  ```
-
-  The migration runs before the restart; if it fails, stop and do not restart (new code against
-  an old schema fails in confusing ways). Do not pipe the migration into `tail`: the pipe hides
-  its exit code.
+  - **Rolling back by hand:** revert the commit on `main` and let the pipeline deploy it, or, in a
+    hurry, Actions → Deploy → Run workflow with the commit to go back to.
+  - **Migrations only add.** A rollback goes back in code, never in the schema. So a migration
+    adds a table, or a column with a default or that may be null, and the code that stops using
+    a column ships first; the column is dropped in a later deploy.
+  - **One-time setup on the VM:** a key pair only for deploys
+    (`ssh-keygen -t ed25519 -f junro_deploy -N ""`), the public key added to
+    `~/.ssh/authorized_keys` of `ubuntu`, and `sudo visudo -f /etc/sudoers.d/junro-deploy` with
+    the one line `ubuntu ALL=(root) NOPASSWD: /usr/bin/systemctl restart junro`. Port 22 is open
+    in the Oracle security list (GitHub's runners have no fixed address), with password sign-in
+    off. The checkout in `~/Junro` must have no local edits: the script stops rather than
+    overwrite them.
+  - **Repository secrets** (Settings → Secrets and variables → Actions): `DEPLOY_HOST` (the VM's
+    address), `DEPLOY_USER` (`ubuntu`), `DEPLOY_SSH_KEY` (the private key) and
+    `DEPLOY_KNOWN_HOSTS` (the output of `ssh-keyscan <host>`, checked against the VM's own key).
+  - **By hand on the VM**, if Actions is down: `cp ~/Junro/deploy/deploy.sh /tmp/ && bash /tmp/deploy.sh <commit>` (a
+    copy, because the checkout changes the file while it runs). The
+    checkout is left on a detached commit, so use the script rather than `git pull`.
 
 - Behind a proxy the server trusts one hop (`trust proxy`), so it can tell the browser used HTTPS
   and send the `Secure` cookie.
